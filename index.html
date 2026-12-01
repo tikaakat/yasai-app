@@ -203,8 +203,12 @@ function dailyRival(){
   let d;for(let i=0;i<60;i++){d=roll(null,'daily:'+today()+':'+i);if(d.kg>1.1)break}
   d.name='横綱 '+d.name;return d;
 }
-function askName(text){
-  const n=(prompt(text)||'').trim().slice(0,12);return n||null;
+/* 名前入力（prompt()は埋め込み先で使えないことがあるので画面内のフォームで） */
+function askName(text,cb){
+  share$.innerHTML=`<form class="wrap" id="nameForm"><p style="font-size:15px;font-weight:bold">${esc(text)}</p><input id="nameIn" maxlength="12" autocomplete="off" placeholder="例：たかし" style="font:bold 20px sans-serif;width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:2px solid #d9cfbb;margin:6px 0 12px"><div class="sbtns"><button class="main" type="submit">生やす</button><button type="button" id="closeShare">やめる</button></div></form>`;
+  share$.hidden=false;const inp=share$.querySelector('#nameIn');setTimeout(()=>inp.focus(),50);
+  share$.querySelector('#closeShare').onclick=()=>share$.hidden=true;
+  share$.querySelector('#nameForm').onsubmit=e=>{e.preventDefault();const n=inp.value.trim().slice(0,12);if(n){share$.hidden=true;cb(n)}};
 }
 function menu(view){
   clear();state='menu';soil.visible=false;showStage(true);msg('');buttons([]);$('#card').hidden=true;$('#meter').hidden=true;
@@ -230,8 +234,8 @@ function menu(view){
   m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
     const a=b.dataset.a;
     if(a==='field')field();
-    else if(a==='name'){const n=askName('名前を入れると、その名前だけの大根が生えます（同じ名前なら毎回同じ）');if(n)field(roll(n))}
-    else if(a==='rname'){const n=askName('相手の名前（友だちの名前でどうぞ）');if(n){rival=roll(n);addDex(rival);again()}}
+    else if(a==='name')askName('名前を入れると、その名前だけの大根が生えます（同じ名前なら毎回同じ）',n=>field(roll(n)));
+    else if(a==='rname')askName('相手の名前（友だちの名前でどうぞ）',n=>{rival=roll(n);addDex(rival);again()});
     else if(a==='reroll'){rival=roll();again()}
     else if(a==='dex')menu('dex');
     else if(a==='share')shareVeg(mine);
