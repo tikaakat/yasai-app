@@ -20,6 +20,9 @@ button.main{background:#e8742c;color:#fff}
 #btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 #meter{height:14px;background:#0002;border-radius:7px;overflow:hidden;margin-bottom:10px}#meter i{display:block;height:100%;width:0;background:#e8742c}
 [hidden]{display:none!important}
+#crit{position:fixed;top:30%;left:0;right:0;text-align:center;font:900 clamp(34px,10vw,56px) serif;color:#ffd84a;-webkit-text-stroke:7px #8a3a00;paint-order:stroke fill;text-shadow:0 4px 0 #8a3a00;pointer-events:none;z-index:1;animation:critIn .9s ease-out both}
+#crit.bad{color:#cfd8ff;-webkit-text-stroke-color:#22305a;text-shadow:0 4px 0 #22305a}
+@keyframes critIn{0%{transform:scale(2.4);opacity:0}15%{transform:scale(1);opacity:1}80%{opacity:1}100%{transform:scale(1.1) translateY(-20px);opacity:0}}
 #hp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;font-size:12px;font-weight:bold;text-shadow:0 0 4px #fff}
 #hp .bar{height:12px;background:#0003;border-radius:6px;margin-top:3px}#hp .bar i{background:#3f8f3a;border-radius:6px;transition:background .3s}
 #hp .foe{text-align:right}#hp .foe .bar{transform:scaleX(-1)}#hp .foe .bar i{background:#d9582b}#hp .bar i.low{background:#c62828!important;animation:blink .5s infinite alternate}@keyframes blink{to{opacity:.45}}
@@ -67,6 +70,7 @@ button.main{background:#e8742c;color:#fff}
 <div id="top"><b>野菜相撲 大根の陣</b><span><button id="camBtn" style="font-size:13px;padding:8px 12px">カメラ：追尾</button> <button id="sndBtn" style="font-size:13px;padding:8px 12px">音：あり</button></span></div>
 <div id="msg"></div>
 <div id="kimarite" hidden></div>
+<div id="crit" hidden></div>
 <div id="menu" hidden></div>
 <div id="panel"><div id="hp" hidden><div class="hp"><span id="hpN1"></span><div class="bar"><i id="hp1"></i></div></div><div class="hp foe"><span id="hpN2"></span><div class="bar"><i id="hp2"></i></div></div></div><div id="meter"><i></i></div><div id="card" hidden></div><div id="btns"></div></div>
 <script>setTimeout(()=>{if(!window.__ok)document.getElementById('msg').textContent='3Dの読み込みに失敗しました。再読み込みしてください'},10000)</script>
@@ -339,10 +343,10 @@ function menu(view){
 }
 
 /* ---- 状態 ---- */
-let dodges=0, tachi=false, tachiT=0, msgT=0, simLv=1, intro='', state='field', me=null, foe=null, mine=null, pull=0, holding=false, popT=0, wins=0, drag=null, shake=0, stop=0, clock=0, buried=null, dirt=[], rival=null, level=1, mode='vs', best=store.get('best',0), slow=0, lastResult=null, soundOn=store.get('sound',true);
+let slowHit=0, dodges=0, tachi=false, tachiT=0, msgT=0, simLv=1, intro='', state='field', me=null, foe=null, mine=null, pull=0, holding=false, popT=0, wins=0, drag=null, shake=0, stop=0, clock=0, buried=null, dirt=[], rival=null, level=1, mode='vs', best=store.get('best',0), slow=0, lastResult=null, soundOn=store.get('sound',true);
 const msg=t=>$('#msg').textContent=t;
 function buttons(list){const b=$('#btns');b.innerHTML='';for(const[t,f,c]of list){const x=document.createElement('button');x.textContent=t;x.className=c||'';x.onclick=f;b.appendChild(x)}return b}
-function clear(){$('#menu').hidden=true;$('#hp').hidden=true;$('#kimarite').hidden=true;slow=0;for(const f of[me,foe])if(f)scene.remove(f.o);me=foe=null;if(buried){scene.remove(buried);buried=null}dirt.forEach(p=>scene.remove(p.m));dirt=[];arrow.visible=false;drag=null}
+function clear(){$('#menu').hidden=true;$('#crit').hidden=true;slowHit=0;$('#hp').hidden=true;$('#kimarite').hidden=true;slow=0;for(const f of[me,foe])if(f)scene.remove(f.o);me=foe=null;if(buried){scene.remove(buried);buried=null}dirt.forEach(p=>scene.remove(p.m));dirt=[];arrow.visible=false;drag=null}
 function field(){
   clear();state='field';pull=0;holding=false;mine=roll();soil.visible=true;showStage(false);$('#card').hidden=true;$('#meter').hidden=false;
   buried=build(mine);scene.add(buried);msg('下のボタンを長押しして抜こう');
@@ -400,6 +404,8 @@ function dash(f,dx,dz,power){
 }
 /* 負け方から決まり手を判定 */
 function kimarite(loser,winner,out){
+  if(loser.tired)return'へたり込み';
+  if(clock-(winner.critT||-9)<1.5)return out?'会心の突き出し':'会心の突き倒し';
   const since=clock-Math.max(loser.hitT,loser.touchT||-9), edgeW=STAGES[stage].edge(winner.x,winner.z);
   if(out&&clock-winner.dodgeT<2.2&&clock-loser.dodgeT>2.2)return'いなし';
   if(clock-winner.dodgeT<1.5&&since>.3)return out?'いなし':'はたき込み';
@@ -424,13 +430,13 @@ function finish(win,out){
     :[['もう一度',again,'main'],mv,sh,['準備画面へ',()=>menu()]]);
 }
 /* 軽さの恩恵（重いほど一撃は重いが、軽いほど速く連続で動ける） */
-const SHRINK=12, AGI=.55, CD0=.4, CD1=.5;
+let SHRINK=30, BOUNCE=1.25, DRAIN=.3, PUSH=6, CLINCH=.035, MEXP=.5, TEXP=1.05;const AGI=.55, CD0=.4, CD1=.5;
 /* 体力：重いほど減りが速い。減ると押す力・踏ん張りが落ちる */
-const TIRE=f=>Math.pow(f.m/1.4,.8), REGEN=.02;
+const TIRE=f=>Math.pow(f.m/1.4,TEXP)*DRAIN, REGEN=.06;
 /* 個性：のっぽは上からのしかかる、ひねくれはひねりが効く */
 const BONUS=f=>(1+Math.abs(f.d.bend)*.8+Math.max(0,f.d.len-2.2)*.35)/1.15*(f.d.gold?1.2:f.d.arms?1.2:f.d.rainbow?1.12:1);
 /* 踏ん張り：短い間だけ倒れにくく・押されにくくなる */
-const STB=f=>f.stab*(f.brace>0?2:1)*(.65+.35*f.st);
+const STB=f=>f.stab*(f.brace>0?2:1)*(.35+.65*f.st);
 function brace(f){
   if(f.braceCd>0||state!=='fight'||clock<0)return;
   f.brace=.7;f.braceCd=2.6;f.st=Math.max(0,f.st-.05*TIRE(f));if(f===me){sfx('brace');say('ふんばり！')}
@@ -444,11 +450,19 @@ function doTachi(dx,dz,power){
 }
 function autoTachi(){doTachi(foe.x-me.x,foe.z-me.z,.6)}
 function say(t){msg(t);msgT=1.4}
+function showCrit(f){
+  const k=$('#crit');k.textContent=f===me?'会心の一撃！':'痛恨の一撃…！';k.className=f===me?'':'bad';k.hidden=false;
+  k.style.animation='none';void k.offsetWidth;k.style.animation='';setTimeout(()=>k.hidden=true,900);
+  f.critT=clock;burst((me.x+foe.x)/2,(me.z+foe.z)/2,30);
+}
 /* 自動で動く（CPUと、操作していないときの自分） */
 function ai(f,o,lv,edge){
   const far=edge(f)>(stage===2?.68:.86), miss=[1.8,.6,.2][lv];
+  /* 組んでいる最中は逃げられない */
+  if(far&&clock-(f.touchT||-9)<.35){f.cd+=.25;return}
   if(far)dash(f,-f.x,-f.z,.12+.2*f.st);else{const dd=Math.hypot(o.x-f.x,o.z-f.z);dash(f,o.x-f.x+R(-miss,miss),o.z-f.z+R(-miss,miss),R(.3,.85)*clamp(dd/3,.5,1))}
-  f.cd+=R(.4,1.1)*[2,1,.6][lv]+(1-f.st)*.9;
+  /* 自分の方が疲れていれば息を整える、相手の方が疲れていれば攻め続ける */
+  f.cd+=R(.4,1.1)*[2,1,.6][lv]+(f.st<o.st?(o.st-f.st)*1.2:0);
 }
 /* いなし：突っ込んでくる相手を横にかわす。軽い大根ほど得意 */
 function aiDodge(f,o,lv,edge,dt){
@@ -472,7 +486,8 @@ function step(f,dt,edge){
   if(f.lungeT>0&&(f.lungeT-=dt)<=0&&f.lunge>.5){
     const sp=Math.hypot(f.vx,f.vz)||1,k=(f.lunge-.4)*2.6/Math.sqrt(f.stab);f.wx+=f.vx/sp*k;f.wz+=f.vz/sp*k;
     setMood(f.o,'hit');f.mood=.5;f.st=Math.max(0,f.st-.08);if(f===me)say('つんのめった！');
-  }f.st=Math.min(1,f.st+REGEN*dt);
+  }/* 離れている間だけ回復する */
+  if(clock-(f.touchT||-9)>.5)f.st=Math.min(1,f.st+REGEN*dt);
   const fr=Math.exp(-(f.d.legs?2.6:1.9)*STAGES[stage].slip*dt*(f.brace>0?2.4:1));f.vx*=fr;f.vz*=fr;f.x+=f.vx*dt;f.z+=f.vz*dt;
   const k=22*STB(f);
   f.wx+=-k*f.tx*dt;f.wz+=-k*f.tz*dt;const dm=Math.exp(-2.8*dt);f.wx*=dm;f.wz*=dm;
@@ -494,31 +509,43 @@ function physics(dt){
   /* 自分：しばらく触っていなければオートで動く（踏ん張りは手動のみ） */
   if(!aiDodge(me,foe,simLv,edge,dt)&&me.cd<=0&&clock>.8)ai(me,foe,simLv,edge);aiBrace(me,foe,simLv,edge,dt);
   let dx=foe.x-me.x,dz=foe.z-me.z,dist=Math.hypot(dx,dz)||.001,min=me.rad+foe.rad;
+  /* 離れた状態からぶつかった瞬間だけを「当たり」とする */
+  const fresh=clock-(me.hitAt||-9)>.3;
+  /* 組み合い：近づいたら互いに前へ出続ける。体力と重さで押す力が決まり、押すほど疲れる */
+  if(dist<min+.6){
+    const nx=dx/dist,nz=dz/dist,P=f=>PUSH*(.2+.8*f.st)*Math.pow(f.m,MEXP);
+    me.vx+=nx*P(me)/me.m*dt;me.vz+=nz*P(me)/me.m*dt;foe.vx-=nx*P(foe)/foe.m*dt;foe.vz-=nz*P(foe)/foe.m*dt;
+    for(const f of[me,foe]){f.st=Math.max(0,f.st-dt*CLINCH*TIRE(f));f.touchT=clock}
+  }
   if(dist<min){
     const nx=dx/dist,nz=dz/dist,over=min-dist,sum=me.m+foe.m;
     me.x-=nx*over*foe.m/sum;me.z-=nz*over*foe.m/sum;foe.x+=nx*over*me.m/sum;foe.z+=nz*over*me.m/sum;
     /* 押し合い：体力と重さで押す力が決まり、押すほど体力を使う */
     me.lungeT=foe.lungeT=0;
-    const P=f=>12*(.2+.8*f.st)*Math.pow(f.m,.9), net=(P(me)-P(foe))*dt;
-    me.vx+=nx*net/me.m*.5;me.vz+=nz*net/me.m*.5;foe.vx+=nx*net/foe.m;foe.vz+=nz*net/foe.m;
-    for(const f of[me,foe]){f.st=Math.max(0,f.st-dt*.16*TIRE(f));f.touchT=clock}
     const rel=(me.vx-foe.vx)*nx+(me.vz-foe.vz)*nz;
     if(rel>0){
-      const j=1.65*rel/(1/me.m+1/foe.m);
+      /* クリティカル：勢いよくぶつかった瞬間、たまに会心の一撃になる。黄金・虹色は出やすい */
+      let crit=null;
+      if(fresh&&rel>2.5){const luck=f=>f.d.gold||f.d.rainbow?.22:.08;const pm=Math.max(0,me.vx*nx+me.vz*nz),pf=Math.max(0,-(foe.vx*nx+foe.vz*nz)),atk=pm>=pf?me:foe;if(Math.random()<luck(atk))crit=atk}
+      const j=BOUNCE*rel/(1/me.m+1/foe.m)*(crit?1.7:1);
       const atk=[me,foe].map(f=>Math.max(0,(f.vx*nx+f.vz*nz)*(f===me?1:-1)));
       me.vx-=j*nx/me.m;me.vz-=j*nz/me.m;foe.vx+=j*nx/foe.m;foe.vz+=j*nz/foe.m;
       for(const[f,s,i]of[[me,-1,0],[foe,1,1]]){
         const hurt=(atk[1-i]+rel*.25)/(atk[0]+atk[1]+rel*.5+.001);
-        const kick=s*j*hurt*(1+(f.d.len-1.5)*.15)*BONUS(i?me:foe)/(Math.pow(f.m,.5)*STB(f))*.8;
-        f.wx+=nx*kick;f.wz+=nz*kick;
-        if(rel>.5){f.hitT=clock;f.hitV=rel;f.st=Math.max(0,f.st-rel*.012)}
-        if(rel>1.5){setMood(f.o,'hit');f.mood=.6}
+        const kick=(crit&&crit!==f?1.6:1)*s*j*hurt*(1+(f.d.len-1.5)*.15)*BONUS(i?me:foe)/(Math.pow(f.m,.5)*STB(f))*.8;
+        if(rel>1.2&&fresh){f.wx+=nx*kick;f.wz+=nz*kick}
+        if(rel>1.2&&fresh){f.hitT=clock;f.hitV=rel;f.st=Math.max(0,f.st-rel*.02)}
+        if(rel>1.5&&fresh){setMood(f.o,'hit');f.mood=.6}
       }
-      if(rel>1.5){stop=.07;shake=Math.min(.3,rel*.045);burst((me.x+foe.x)/2,(me.z+foe.z)/2,12);sfx('hit',rel);if(rel>4&&navigator.vibrate)navigator.vibrate(30)}
+      if(crit){stop=.28;shake=.6;slowHit=.5;showCrit(crit);sfx('crit');if(navigator.vibrate)navigator.vibrate([40,30,60])}
+      else if(rel>1.5&&fresh){stop=.07;shake=Math.min(.3,rel*.045);burst((me.x+foe.x)/2,(me.z+foe.z)/2,12);sfx('hit',rel);if(rel>4&&navigator.vibrate)navigator.vibrate(30)}
     }
+    me.hitAt=clock;
   }
   for(const f of[me,foe]){
     const out=edge(f)>1, tipped=Math.hypot(f.tx,f.tz)>.95;
+    /* 体力が尽きたらへたり込んで負け */
+    if(f.st<=0&&!out&&!tipped){f.out=false;f.tired=true;const l=Math.hypot(f.vx,f.vz)||1;f.tx=f.vx/l*.3||.2;f.tz=f.vz/l*.3;finish(f===foe,false);return}
     if(out||tipped){
       f.out=out;
       if(!tipped){const l=Math.hypot(f.x,f.z)||1;f.tx=f.x/l*.2;f.tz=f.z/l*.2}
@@ -546,9 +573,23 @@ function place(f,dt){
 }
 const dg=new THREE.SphereGeometry(.09,6,5),dmat=mat(0x6b4526);
 function burst(x,z,n){for(let i=0;i<n;i++){const m=mesh(dg,dmat);m.position.set(x+R(-.4,.4),.1,z+R(-.4,.4));dirt.push({m,v:new THREE.Vector3(R(-2.5,2.5),R(2,6),R(-2.5,2.5)),t:R(.5,1)})}}
-const arrow=new THREE.ArrowHelper(new THREE.Vector3(0,0,-1),new THREE.Vector3(),1,0xe8452c,.6,.45);scene.add(arrow);arrow.visible=false;
-/* 狙いの矢印は大根に隠れないよう常に手前に描く */
-for(const m of[arrow.line,arrow.cone]){m.material.depthTest=false;m.material.transparent=true;m.renderOrder=10}
+/* 立ち合いの狙い矢印：太くて平たい矢印。引く強さで黄→赤に変わる。大根に隠れないよう常に手前に描く */
+const arrow=new THREE.Group();scene.add(arrow);arrow.visible=false;
+const arrowMk=(w,hw,hl,col,y,ord)=>{
+  const m=new THREE.MeshBasicMaterial({color:col,depthTest:false,transparent:true,opacity:.95,side:THREE.DoubleSide});
+  const shaft=new THREE.Mesh(new THREE.PlaneGeometry(w,1),m);shaft.rotation.x=-Math.PI/2;shaft.renderOrder=ord;
+  const sh=new THREE.Shape();sh.moveTo(-hw/2,0);sh.lineTo(hw/2,0);sh.lineTo(0,hl);sh.closePath();
+  const head=new THREE.Mesh(new THREE.ShapeGeometry(sh),m);head.rotation.x=-Math.PI/2;head.renderOrder=ord;
+  const g=new THREE.Group();g.add(shaft,head);g.position.y=y;arrow.add(g);return{shaft,head,m,hl};
+};
+const arrowEdge=arrowMk(.5,1.05,.85,0xffffff,0,10), arrowBody=arrowMk(.32,.8,.65,0xffc21a,.01,11);
+arrow.setDirection=v=>{arrow.rotation.y=Math.atan2(v.x,v.z)};
+arrow.setLength=L=>{
+  for(const a of[arrowEdge,arrowBody]){const sl=Math.max(.1,L-a.hl);a.shaft.scale.y=sl;a.shaft.position.z=sl/2;a.head.position.z=sl}
+  /* ShapeGeometry は +y 向きなので、寝かせると -z を向く。向きをそろえる */
+  arrowEdge.head.rotation.set(Math.PI/2,0,0);arrowBody.head.rotation.set(Math.PI/2,0,0);
+};
+arrow.setPower=k=>arrowBody.m.color.setHSL(.13-.13*k,1,.55);
 const cv=ren.domElement;
 let camReset=true;const camPos=new THREE.Vector3(), camLook=new THREE.Vector3(), fwd=new THREE.Vector3(0,0,-1);
 function toWorld(dx,dy){const right=new THREE.Vector3(-fwd.z,0,fwd.x);return right.multiplyScalar(dx).addScaledVector(fwd,-dy)}
@@ -598,6 +639,7 @@ function sfx(k,v){
   try{
     if(k==='hit'){const s=clamp(v/6,.2,1);tone(140,45,.18,'sine',.5*s);noise(.12,900,.6*s)}
     else if(k==='dash')noise(.18,2200,.25);
+    else if(k==='crit'){tone(1400,300,.25,'square',.2);tone(120,40,.5,'sine',.9);noise(.3,1500,.6)}
     else if(k==='tear'){noise(.25,700,.7);tone(220,60,.2,'sawtooth',.15)}
     else if(k==='brace'){tone(90,70,.25,'square',.12);noise(.08,500,.3)}
     else if(k==='pop')tone(260,1100,.22,'sine',.35);
@@ -733,7 +775,8 @@ function tick(now){
   }else if(me){
     battleCam(dt,fit);cam.position.copy(camPos);look=[camLook.x,camLook.y,camLook.z];
     if(stop>0)stop-=dt;else{
-      if(state==='fight'){physics(dt/2);if(state==='fight')physics(dt/2)}
+      const hs=slowHit>0?.35:1;if(slowHit>0)slowHit-=dt;
+      if(state==='fight'){physics(dt*hs/2);if(state==='fight')physics(dt*hs/2)}
       const ts=slow>0?.3:1;if(slow>0)slow-=dt;
       place(me,dt*ts);place(foe,dt*ts);recordFrame(now);
     }
@@ -743,7 +786,7 @@ function tick(now){
       $('#meter i').style.width=(me.brace>0?100:clamp(1-me.braceCd/2.6,0,1)*100)+'%';$('#meter i').style.background=me.braceCd<=0?'#3f8f3a':'#e8742c';
       if(clock>SHRINK)msg('土俵が縮むぞ！');
       const l=drag?Math.hypot(drag.dx,drag.dy):0;arrow.visible=l>20;
-      if(l>20){arrow.position.set(me.x,.35,me.z);const w=toWorld(drag.dx,drag.dy);arrow.setDirection(w.multiplyScalar(-1).normalize());arrow.setLength(1+clamp(l/140,0,1)*2.5,.6,.45)}
+      if(l>20){arrow.position.set(me.x,.35,me.z);const w=toWorld(drag.dx,drag.dy);arrow.setDirection(w.multiplyScalar(-1).normalize());arrow.setLength(1.2+clamp(l/140,0,1)*2.8);arrow.setPower(clamp(l/140,0,1))}
     }
   }
   else{cam.position.set(0,8.6*fit,10.2*fit);look=[0,-.2,.5]}
