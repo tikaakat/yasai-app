@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>野菜相撲 大根の陣（モック）</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#bfe3f5;font-family:sans-serif;color:#3a2a18;user-select:none;-webkit-user-select:none}
+canvas{display:block;touch-action:none}
+#top{position:fixed;top:0;left:0;right:0;padding:10px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+#top b{font-size:17px}
+button{font:bold 16px sans-serif;border:0;border-radius:999px;padding:12px 20px;background:#fff;color:#3a2a18;box-shadow:0 3px 0 #0003;pointer-events:auto;touch-action:none}
+button.main{background:#e8742c;color:#fff}
+#faceBtn{font-size:13px;padding:8px 12px}
+#msg{position:fixed;top:56px;left:0;right:0;text-align:center;font-weight:bold;font-size:18px;pointer-events:none;padding:0 8px}
+#panel{position:fixed;left:10px;right:10px;bottom:12px;max-width:440px;margin:auto;text-align:center}
+#card{background:#fffdf6ee;border-radius:16px;padding:10px 14px;margin-bottom:10px;font-size:14px}
+#card h2{margin:0 0 6px;font-size:18px}
+.row{display:grid;grid-template-columns:4em 1fr 5em;gap:8px;align-items:center;margin:3px 0}
+.bar{height:8px;background:#0001;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#6aa84f}
+#btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#meter{height:14px;background:#0002;border-radius:7px;overflow:hidden;margin-bottom:10px}#meter i{display:block;height:100%;width:0;background:#e8742c}
+[hidden]{display:none!important}
+#menu{position:fixed;inset:0;background:#f4efe2;overflow-y:auto;z-index:2;padding:10px 12px 20px}
+#menu .wrap{max-width:440px;margin:auto}
+#menu .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#menu button{border-radius:12px;box-shadow:0 3px 0 #0002}
+.pc{--c:#3f8f3a;background:#fff;border-radius:18px;border-top:6px solid var(--c);padding:8px 12px 12px;margin-bottom:10px;box-shadow:0 2px 6px #0001}
+.pc.foe{--c:#d9582b;background:#fff8f4}
+.pc .who{color:var(--c);font-weight:bold;display:flex;justify-content:space-between}
+.pc .body{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}
+.pc img{width:100%;height:150px;object-fit:contain}
+.stat{font-size:13px;color:#6a5d4c;margin:7px 0}.stat .bar{margin-top:3px;height:12px;border-radius:6px}.stat .bar i{background:var(--c);border-radius:6px}
+.spec{font-size:12px;color:#8a7c68;text-align:center;margin:2px 0 8px}
+.pc .tools{display:flex;gap:8px}.pc .tools button{flex:1;padding:10px;font-size:14px;background:#f7f4ec}
+.seg{display:flex;flex:1.2}.pc .seg button{border-radius:0;padding:10px 0}.seg button:first-child{border-radius:12px 0 0 12px!important}.seg button:last-child{border-radius:0 12px 12px 0!important}
+.pc .seg button.sel{background:#fbdccd;color:#a8360f}
+.stages{display:flex;gap:8px;margin:0 0 10px}.stages button{flex:1;padding:10px 4px;background:#fff;color:#3a2a18}.stages button.sel{background:#3a2a18;color:#fff}.stages small{display:block;font-size:11px;font-weight:normal}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modes button{padding:16px 8px;color:#fff}
+.modes small{display:block;font-size:11px;font-weight:normal;margin-top:3px}
+.modes button:disabled{background:#d3cdc0!important;color:#5c5346}
+</style>
+</head>
+<body>
+<div id="top"><b>野菜相撲 大根の陣</b><span><button id="camBtn" style="font-size:13px;padding:8px 12px">カメラ：見下ろし</button> <button id="faceBtn">顔：あり</button></span></div>
+<div id="msg"></div>
+<div id="menu" hidden></div>
+<div id="panel"><div id="meter"><i></i></div><div id="card" hidden></div><div id="btns"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+if(!window.THREE){document.getElementById('msg').textContent='3Dの読み込みに失敗しました。再読み込みしてください';}
+const $=s=>document.querySelector(s);
+const R=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xbfe3f5);
+const cam=new THREE.PerspectiveCamera(42,1,.1,100);
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.shadowMap.enabled=true;
+document.body.prepend(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a6a45,.8));
+const sun=new THREE.DirectionalLight(0xffffff,.55);sun.position.set(4,10,6);sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9});sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.75});
+function mesh(g,m,p){const o=new THREE.Mesh(g,m);o.castShadow=true;o.receiveShadow=true;(p||scene).add(o);return o}
+const ground=mesh(new THREE.CylinderGeometry(40,40,.2,48),mat(0x9cc46a));ground.position.y=-.7;ground.castShadow=false;
+const RING=4.3;
+const dohyo=new THREE.Group();scene.add(dohyo);
+mesh(new THREE.CylinderGeometry(RING+.15,RING+.7,.6,48),mat(0xc99a62),dohyo).position.y=-.3;
+const rope=mesh(new THREE.TorusGeometry(RING,.1,8,64),mat(0xf0dfa8),dohyo);rope.rotation.x=Math.PI/2;rope.position.y=.04;
+/* ---- ステージ追加 ---- */
+const board=new THREE.Group();scene.add(board);
+mesh(new THREE.BoxGeometry(7.6,.6,7.6),mat(0xe3bd80),board).position.y=-.3;
+for(let i=-3;i<=3;i++)mesh(new THREE.BoxGeometry(.04,.01,7.6),mat(0xc99a5e),board).position.set(i*1.05,.006,0);
+const ice=new THREE.Group();scene.add(ice);
+mesh(new THREE.CylinderGeometry(RING+.15,RING+.5,.6,48),new THREE.MeshStandardMaterial({color:0xbdeaff,roughness:.15,metalness:.15}),ice).position.y=-.3;
+const irim=mesh(new THREE.TorusGeometry(RING,.07,8,64),mat(0xffffff),ice);irim.rotation.x=Math.PI/2;irim.position.y=.03;
+const STAGES=[
+  {name:'土俵',note:'標準',g:dohyo,slip:1,edge:(x,z)=>Math.hypot(x,z)/RING},
+  {name:'まな板',note:'四角くて角が広い',g:board,slip:1.15,edge:(x,z)=>Math.max(Math.abs(x),Math.abs(z))/3.8},
+  {name:'氷の上',note:'よく滑る',g:ice,slip:.4,edge:(x,z)=>Math.hypot(x,z)/RING}];
+const CAMS=['見下ろし','横から','追尾'];
+let stage=0, camMode=0;
+function showStage(on){STAGES.forEach((t,i)=>{t.g.visible=on&&i===stage;t.g.scale.set(1,1,1)})}
+const soil=new THREE.Group();scene.add(soil);
+mesh(new THREE.CylinderGeometry(2,2.6,.7,32),mat(0x7a5030),soil).position.y=-.35;
+
+/* ---- 個体生成 ---- */
+function roll(){
+  const fork=Math.random()<1/8;
+  const d={len:R(1.5,3.2),thick:R(.32,.7),bend:Math.pow(Math.random(),2)*(Math.random()<.5?-1:1),dense:R(.85,1.15),fork,tint:Math.random()};
+  d.kg=d.len*d.thick*d.thick*1.5*d.dense*(fork?1.12:1);
+  return d;
+}
+function tube(h,rad,off,m,parent){
+  const g=new THREE.CylinderGeometry(1,1,h,28,30,false), p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const t=clamp(p.getY(i)/h+.5,0,1), r=rad(t), o=off(t);
+    p.setXYZ(i,p.getX(i)*r+o[0],t*h+o[1],p.getZ(i)*r+o[2]);
+  }
+  g.computeVertexNormals();return mesh(g,m,parent);
+}
+const profile=t=> t<.18? .22+.7*Math.sin(t/.18*Math.PI/2) : t<.9? .92+.08*Math.sin((t-.18)/.72*Math.PI) : .92*Math.sqrt(Math.max(.04,1-Math.pow((t-.9)/.1,2)));
+function build(d){
+  const g=new THREE.Group(), white=new THREE.Color(0xfffaf0).lerp(new THREE.Color(0xf3ead0),d.tint), skin=mat(white);
+  const bx=t=>d.bend*.8*(Math.sin(t*Math.PI)-.3*(1-t));
+  const base=d.fork?d.len*.34:0, h=d.len-base;
+  tube(h,t=>d.thick*(d.fork?(t<.1?.8+2*t:t>.9?profile(t):.96):profile(t)),t=>[bx(t),base,0],skin,g);
+  if(d.fork)for(const s of[-1,1])
+    tube(base+.2,t=>d.thick*(.2+.3*t),t=>[bx(0)+s*d.thick*(.8-.5*t),0,0],skin,g);
+  const neck=new THREE.Group();neck.position.set(bx(1),d.len-.04,0);g.add(neck);
+  mesh(new THREE.CylinderGeometry(d.thick*.35,d.thick*.5,.14,16),mat(0xc3dc8a),neck);
+  const leaf=mat(new THREE.Color().setHSL(.27+d.tint*.05,.55,.35));
+  for(let i=0;i<7;i++){
+    const a=new THREE.Group();a.rotation.set(0,i/7*Math.PI*2,R(.25,.75));neck.add(a);
+    const L=R(.6,1.1);
+    mesh(new THREE.CylinderGeometry(.025,.045,L,6),mat(0xa9cc6c),a).position.y=L/2;
+    const b=mesh(new THREE.SphereGeometry(.3,10,8),leaf,a);b.scale.set(.6,1.4,.16);b.position.y=L+.2;
+  }
+  /* 顔 */
+  const face=new THREE.Group(), ft=.68, fy=base+h*ft, fr=d.thick*(d.fork?.96:profile(ft));
+  face.position.set(bx(ft),fy,0);g.add(face);
+  const ink=new THREE.MeshBasicMaterial({color:0x2b1b10});
+  const moods={normal:new THREE.Group(),hit:new THREE.Group(),down:new THREE.Group()};
+  const on=(grp,geo,x,y,rz)=>{const o=new THREE.Mesh(geo,ink);o.position.set(x,y,Math.sqrt(Math.max(0,fr*fr-x*x))+.025);o.rotation.z=rz||0;grp.add(o)};
+  const e=d.thick*.38, line=new THREE.BoxGeometry(.17,.04,.03), dot=new THREE.SphereGeometry(.055,10,8);
+  for(const s of[-1,1]){
+    on(moods.normal,dot,s*e,0);
+    on(moods.hit,line,s*e,.045,s*.5);on(moods.hit,line,s*e,-.045,-s*.5);
+    on(moods.down,line,s*e,0,.75);on(moods.down,line,s*e,0,-.75);
+  }
+  on(moods.normal,line,0,-.17);
+  on(moods.hit,new THREE.SphereGeometry(.07,10,8),0,-.19);
+  on(moods.down,line,0,-.19);
+  Object.values(moods).forEach(m=>face.add(m));
+  g.userData={face,moods};setMood(g,'normal');face.visible=faceOn;
+  return g;
+}
+function setMood(g,k){for(const[n,m]of Object.entries(g.userData.moods))m.visible=n===k}
+
+/* ---- 準備画面 ---- */
+const tren=new THREE.WebGLRenderer({antialias:true,alpha:true});tren.setSize(360,360);
+const tscene=new THREE.Scene(), tcam=new THREE.PerspectiveCamera(30,1,.1,50);
+tscene.add(new THREE.HemisphereLight(0xffffff,0x8a6a45,.85));
+const tl=new THREE.DirectionalLight(0xffffff,.5);tl.position.set(4,8,6);tscene.add(tl);
+function thumb(d){
+  const o=build(d);tscene.add(o);o.rotation.y=.12;o.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(o),c=box.getCenter(new THREE.Vector3()),sz=box.getSize(new THREE.Vector3());
+  tcam.position.set(c.x,c.y+.4,Math.max(sz.x,sz.y)*2.05+1);tcam.lookAt(c);
+  tren.render(tscene,tcam);const url=tren.domElement.toDataURL();tscene.remove(o);dispose(o);return url;
+}
+function dispose(o){o.traverse(x=>{if(x.geometry)x.geometry.dispose()})}
+function stats(d){
+  const wide=d.thick*(d.fork?1.55:1), m=.5+d.kg;
+  return[['パワー',(d.kg-.1)/2.2],['スピード',(Math.pow(m,-.3)-.7)/.45],['踏ん張り',(clamp(.55+wide*1.5-d.len*.18,.45,2)-.45)/1.3]];
+}
+function pcard(d,cls,who,tools){
+  return`<section class="pc ${cls}"><div class="who"><span>${who}</span><span>${title(d)}</span></div><div class="body"><img alt="${title(d)}" src="${thumb(d)}"><div>${stats(d).map(([n,v])=>`<div class="stat">${n}<div class="bar"><i style="width:${clamp(v,.06,1)*100}%"></i></div></div>`).join('')}</div></div><div class="spec">${d.kg.toFixed(2)}kg・長さ${(d.len*15).toFixed(0)}cm・太さ${(d.thick*14).toFixed(1)}cm・曲がり${Math.round(Math.abs(d.bend)*100)}%</div><div class="tools">${tools}</div></section>`;
+}
+function menu(){
+  clear();state='menu';soil.visible=false;showStage(true);msg('');buttons([]);$('#card').hidden=true;$('#meter').hidden=true;
+  if(!rival)rival=roll();
+  const m=$('#menu');m.hidden=false;
+  m.innerHTML=`<div class="wrap"><div class="head"><b>野菜相撲 大根の陣</b><button id="faceBtn2" style="font-size:13px;padding:8px 12px">顔：${faceOn?'あり':'なし'}</button></div>`
+   +pcard(mine,'','自分','<button data-a="field">🌱 畑で抜き直す</button>')
+   +pcard(rival,'foe','相手（CPU）','<button data-a="reroll">🎲 相手を変える</button><div class="seg">'+['弱','普','強'].map((t,i)=>`<button data-l="${i}" aria-pressed="${i===level}" class="${i===level?'sel':''}">${t}</button>`).join('')+'</div>')
+   +'<div class="stages">'+STAGES.map((t,i)=>`<button data-s="${i}" aria-pressed="${i===stage}" class="${i===stage?'sel':''}">${t.name}<small>${t.note}</small></button>`).join('')+'</div>'
+   +`<div class="modes"><button data-a="streak" style="background:#3f8f3a">連勝チャレンジ<small>最高 ${best}連勝（今回の記録）</small></button><button data-a="vs" style="background:#d9582b">VS CPU<small>この相手と1番勝負</small></button><button disabled>野菜図鑑<small>準備中</small></button><button disabled>友だちと対戦<small>準備中</small></button></div></div>`;
+  m.querySelector('#faceBtn2').onclick=()=>{toggleFace();menu()};
+  m.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{level=+b.dataset.l;const y=m.scrollTop;menu();m.scrollTop=y});
+  m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{stage=+b.dataset.s;const y=m.scrollTop;menu();m.scrollTop=y});
+  m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
+    const a=b.dataset.a;
+    if(a==='field')field();
+    else if(a==='reroll'){const y=m.scrollTop;rival=roll();menu();m.scrollTop=y}
+    else{mode=a;wins=0;if(a==='streak')rival=roll();battle()}
+  });
+}
+
+/* ---- 状態 ---- */
+let faceOn=true, state='field', me=null, foe=null, mine=null, pull=0, holding=false, popT=0, wins=0, drag=null, shake=0, stop=0, clock=0, buried=null, dirt=[], rival=null, level=1, mode='vs', best=0;
+const msg=t=>$('#msg').textContent=t;
+function buttons(list){const b=$('#btns');b.innerHTML='';for(const[t,f,c]of list){const x=document.createElement('button');x.textContent=t;x.className=c||'';x.onclick=f;b.appendChild(x)}return b}
+function clear(){$('#menu').hidden=true;for(const f of[me,foe])if(f)scene.remove(f.o);me=foe=null;if(buried){scene.remove(buried);buried=null}dirt.forEach(p=>scene.remove(p.m));dirt=[];arrow.visible=false;drag=null}
+function field(){
+  clear();state='field';pull=0;holding=false;mine=roll();soil.visible=true;showStage(false);$('#card').hidden=true;$('#meter').hidden=false;
+  buried=build(mine);scene.add(buried);msg('下のボタンを長押しして抜こう');
+  const b=buttons([['長押しで抜く',null,'main']]).firstChild;
+  b.onpointerdown=ev=>{holding=true;b.setPointerCapture(ev.pointerId)};
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>holding=false;
+  b.onkeydown=ev=>{if(ev.key===' '||ev.key==='Enter')holding=true};b.onkeyup=()=>holding=false;
+  b.oncontextmenu=ev=>ev.preventDefault();
+}
+function title(d){
+  if(d.fork)return'【レア】二股の大根';
+  if(Math.abs(d.bend)>.6)return'ひねくれ大根';
+  if(d.thick>.6)return'どっしり大根';
+  if(d.len>2.8)return'のっぽ大根';
+  if(d.thick<.4)return'ひょろ大根';
+  return'ふつうの大根';
+}
+function card(){
+  const d=mine, row=(n,v,a,b,t)=>`<div class="row"><span>${n}</span><div class="bar"><i style="width:${clamp((v-a)/(b-a),.04,1)*100}%"></i></div><span>${t}</span></div>`;
+  $('#card').innerHTML=`<h2>${title(d)}</h2>`+row('重さ',d.kg,.1,2.5,d.kg.toFixed(2)+'kg')+row('長さ',d.len,1.5,3.2,(d.len*15).toFixed(0)+'cm')+row('太さ',d.thick,.32,.7,(d.thick*14).toFixed(1)+'cm')+row('曲がり',Math.abs(d.bend),0,1,Math.round(Math.abs(d.bend)*100)+'%');
+  $('#card').hidden=false;$('#meter').hidden=true;
+}
+function pop(){
+  state='pop';popT=0;holding=false;shake=.35;burst(0,0,40);msg('すぽーん！');buttons([]);
+}
+function got(){
+  state='got';card();msg(mine.fork?'足がある！！':'抜けた！');
+  buttons([['この子に決定',menu,'main'],['抜き直す',field]]);
+}
+function fighter(d,x,z){
+  const o=build(d);scene.add(o);
+  const wide=d.thick*(d.fork?1.55:1);
+  return{d,o,x,z,vx:0,vz:0,tx:0,tz:0,wx:0,wz:0,m:.5+d.kg,rad:d.thick+d.len*.09,
+    stab:clamp(.55+wide*1.5-d.len*.18,.45,2),cd:0,mood:0,fall:0,hop:0};
+}
+function battle(){
+  const keep=mine;clear();state='fight';clock=0;soil.visible=false;showStage(true);camReset=true;$('#card').hidden=true;$('#meter').hidden=false;
+  me=fighter(keep,0,2.1);foe=fighter(rival,0,-2.1);foe.cd=1.8;me.cd=.6;
+  msg('画面を下に引いて、離すと突撃！');buttons([['やめる',menu]]);
+}
+function dash(f,dx,dz,power){
+  const a=Math.atan2(dz,dx)+f.d.bend*.28, v=(4+5.5*power)/Math.pow(f.m,.3);
+  f.vx+=Math.cos(a)*v;f.vz+=Math.sin(a)*v;
+  f.wx+=Math.cos(a)*power*1.1;f.wz+=Math.sin(a)*power*1.1;
+  f.cd=.55+f.m*.35;f.hop=.3;
+}
+function finish(win,why){
+  state='end';wins=win?wins+1:0;if(mode==='streak')best=Math.max(best,wins);const loser=win?foe:me;setMood(loser.o,'down');
+  msg((win?'勝ち！ ':'負け… ')+why+(mode==='streak'?(win?`（${wins}連勝中）`:'（連勝ストップ）'):''));
+  $('#meter').hidden=true;arrow.visible=false;
+  const again=()=>battle();
+  buttons(mode==='streak'
+    ?(win?[['次の相手へ',()=>{rival=roll();battle()},'main'],['準備画面へ',menu]]:[['最初から挑戦',()=>{rival=roll();battle()},'main'],['準備画面へ',menu]])
+    :[['もう一度',again,'main'],['準備画面へ',menu]]);
+}
+function step(f,dt){
+  f.cd-=dt;f.hop=Math.max(0,f.hop-dt);
+  const fr=Math.exp(-(f.d.fork?2.6:1.9)*STAGES[stage].slip*dt);f.vx*=fr;f.vz*=fr;f.x+=f.vx*dt;f.z+=f.vz*dt;
+  const k=22*f.stab;
+  f.wx+=-k*f.tx*dt;f.wz+=-k*f.tz*dt;const dm=Math.exp(-2.8*dt);f.wx*=dm;f.wz*=dm;
+  f.tx+=f.wx*dt;f.tz+=f.wz*dt;
+  if(f.mood>0&&(f.mood-=dt)<=0)setMood(f.o,'normal');
+}
+function physics(dt){
+  clock+=dt;step(me,dt);step(foe,dt);
+  const shrink=clamp(1-(clock-25)*.025,.45,1), edge=f=>STAGES[stage].edge(f.x,f.z)/shrink;STAGES[stage].g.scale.set(shrink,1,shrink);
+  if(foe.cd<=0){
+    const dx=me.x-foe.x,dz=me.z-foe.z,far=edge(foe)>(stage===2?.6:.75);
+    const miss=[1.8,.6,.2][level];dash(foe,far?-foe.x:dx+R(-miss,miss),far?-foe.z:dz+R(-miss,miss),far?.25:R(.3,.85));foe.cd+=R(.4,1.1)*[2,1,.6][level];
+  }
+  let dx=foe.x-me.x,dz=foe.z-me.z,dist=Math.hypot(dx,dz)||.001,min=me.rad+foe.rad;
+  if(dist<min){
+    const nx=dx/dist,nz=dz/dist,over=min-dist,sum=me.m+foe.m;
+    me.x-=nx*over*foe.m/sum;me.z-=nz*over*foe.m/sum;foe.x+=nx*over*me.m/sum;foe.z+=nz*over*me.m/sum;
+    const rel=(me.vx-foe.vx)*nx+(me.vz-foe.vz)*nz;
+    if(rel>0){
+      const j=1.65*rel/(1/me.m+1/foe.m);
+      const atk=[me,foe].map(f=>Math.max(0,(f.vx*nx+f.vz*nz)*(f===me?1:-1)));
+      me.vx-=j*nx/me.m;me.vz-=j*nz/me.m;foe.vx+=j*nx/foe.m;foe.vz+=j*nz/foe.m;
+      for(const[f,s,i]of[[me,-1,0],[foe,1,1]]){
+        const hurt=(atk[1-i]+rel*.25)/(atk[0]+atk[1]+rel*.5+.001);
+        const kick=s*j*hurt*(1+(f.d.len-1.5)*.15)/(f.m*f.stab)*.95;
+        f.wx+=nx*kick;f.wz+=nz*kick;
+        if(rel>1.5){setMood(f.o,'hit');f.mood=.6}
+      }
+      if(rel>1.5){stop=.07;shake=Math.min(.3,rel*.045);burst((me.x+foe.x)/2,(me.z+foe.z)/2,12)}
+    }
+  }
+  for(const f of[me,foe]){
+    const out=edge(f)>1, tipped=Math.hypot(f.tx,f.tz)>.95;
+    if(out||tipped){
+      f.out=out;
+      if(!tipped){const l=Math.hypot(f.x,f.z)||1;f.tx=f.x/l*.2;f.tz=f.z/l*.2}
+      finish(f===foe,out?'寄り切り':(f===foe?'相手が倒れた':'倒された'));return;
+    }
+  }
+}
+function place(f,dt){
+  if(state==='end'){
+    const l=Math.hypot(f.tx,f.tz)||1, loser=f.mood<0||f.o.userData.moods.down.visible;
+    if(loser){f.fall=Math.min(1,f.fall+dt*2.5);const a=Math.min(1.5,l+(1.5-l)*f.fall);f.o.rotation.set(f.tz/l*a,0,-f.tx/l*a);if(f.out){f.x+=f.x*dt*.5;f.z+=f.z*dt*.5}}
+    else{f.o.rotation.set(0,0,Math.sin(performance.now()/130)*.08)}
+    f.o.position.set(f.x,loser?f.d.thick*f.fall*.8-(f.out?.6*f.fall:0):Math.abs(Math.sin(performance.now()/180))*.3,f.z);
+  }else{
+    f.o.rotation.set(f.tz,0,-f.tx);
+    f.o.position.set(f.x,Math.sin(f.hop/.3*Math.PI)*.35,f.z);
+    const sq=1+Math.sin(performance.now()/260+f.m*5)*.015-(f.mood>.45?.12:0);f.o.scale.set(2-sq,sq,2-sq);
+  }
+}
+const dg=new THREE.SphereGeometry(.09,6,5),dmat=mat(0x6b4526);
+function burst(x,z,n){for(let i=0;i<n;i++){const m=mesh(dg,dmat);m.position.set(x+R(-.4,.4),.1,z+R(-.4,.4));dirt.push({m,v:new THREE.Vector3(R(-2.5,2.5),R(2,6),R(-2.5,2.5)),t:R(.5,1)})}}
+const arrow=new THREE.ArrowHelper(new THREE.Vector3(0,0,-1),new THREE.Vector3(),1,0xe8452c,.6,.45);scene.add(arrow);arrow.visible=false;
+const cv=ren.domElement;
+let camReset=true;const camPos=new THREE.Vector3(), camLook=new THREE.Vector3(), fwd=new THREE.Vector3(0,0,-1);
+function toWorld(dx,dy){const right=new THREE.Vector3(-fwd.z,0,fwd.x);return right.multiplyScalar(dx).addScaledVector(fwd,-dy)}
+function battleCam(dt,fit){
+  const p=new THREE.Vector3(), l=new THREE.Vector3();
+  if(camMode===0){p.set(0,8.6*fit,10.2*fit);l.set(0,-.2,.5)}
+  else if(camMode===1){p.set(13.5*fit,5.6*fit,0);l.set(0,.7,0)}
+  else{
+    const d=new THREE.Vector3(foe.x-me.x,0,foe.z-me.z);if(d.lengthSq()<.04)d.copy(fwd);d.normalize();
+    p.set(me.x,7.4,me.z).addScaledVector(d,-10.5);l.set(me.x,.8,me.z).addScaledVector(d,2.5);
+  }
+  /* 引いている間は視点を固定して狙いがぶれないようにする */
+  if(camReset){camPos.copy(p);camLook.copy(l);camReset=false}
+  else if(!(drag&&camMode===2)){const k=1-Math.exp(-4*dt);camPos.lerp(p,k);camLook.lerp(l,k)}
+  fwd.set(camLook.x-camPos.x,0,camLook.z-camPos.z).normalize();
+}
+$('#camBtn').onclick=()=>{camMode=(camMode+1)%3;drag=null;$('#camBtn').textContent='カメラ：'+CAMS[camMode]};
+cv.onpointerdown=e=>{if(state==='fight'){drag={x:e.clientX,y:e.clientY,dx:0,dy:0};cv.setPointerCapture(e.pointerId)}};
+cv.onpointermove=e=>{if(drag){drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y}};
+cv.onpointercancel=()=>drag=null;
+cv.onpointerup=()=>{
+  if(!drag||state!=='fight')return;const l=Math.hypot(drag.dx,drag.dy);
+  const w=toWorld(drag.dx,drag.dy);if(l>20&&me.cd<=0)dash(me,-w.x,-w.z,clamp(l/140,.15,1));
+  drag=null;
+};
+const toggleFace=()=>{faceOn=!faceOn;$('#faceBtn').textContent='顔：'+(faceOn?'あり':'なし');for(const o of[buried,me&&me.o,foe&&foe.o])if(o)o.userData.face.visible=faceOn};
+$('#faceBtn').onclick=toggleFace;
+function resize(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+let last=performance.now();
+function tick(now){
+  $('#camBtn').hidden=!(state==='fight'||state==='end');
+  const dt=Math.min(.033,(now-last)/1000);last=now;
+  const fit=Math.max(1,.8/cam.aspect);let look;
+  if(state==='field'||state==='pop'||state==='got'){
+    cam.position.set(0,3.6,8.5*Math.max(1,.62/cam.aspect));look=[0,.7,0];
+    if(state==='field'){
+      pull=clamp(pull+(holding?dt/1.8:-dt*.35),0,1);$('#meter i').style.width=pull*100+'%';
+      buried.position.set(holding?Math.sin(now/28)*.07*pull:0,-mine.len+.12+pull*pull*.65,0);
+      buried.rotation.z=holding?Math.sin(now/55)*.07:0;
+      if(holding&&Math.random()<pull*.35)burst(0,0,1);
+      if(pull>0)msg(pull>.65?'もうちょい…！':'ぐぐぐ…');
+      if(pull>=1)pop();
+    }else if(state==='pop'){
+      popT+=dt;const t=Math.min(1,popT/1.1), y0=-mine.len+.77;
+      buried.position.set(0,y0+(0.15-y0)*t+Math.sin(t*Math.PI)*2.2,0);
+      buried.rotation.set(0,t*Math.PI*4,0);if(t>=1){shake=.12;got()}
+    }else if(buried){buried.rotation.y=Math.sin(now/900)*.5;buried.position.y=.15}
+  }else if(me){
+    battleCam(dt,fit);cam.position.copy(camPos);look=[camLook.x,camLook.y,camLook.z];
+    if(stop>0)stop-=dt;else{
+      if(state==='fight'){physics(dt/2);if(state==='fight')physics(dt/2)}
+      place(me,dt);place(foe,dt);
+    }
+    if(state==='fight'){
+      $('#meter i').style.width=clamp(1-me.cd/(.55+me.m*.35),0,1)*100+'%';
+      if(clock>25)msg('土俵が縮むぞ！');
+      const l=drag?Math.hypot(drag.dx,drag.dy):0;arrow.visible=l>20;
+      if(l>20){arrow.position.set(me.x,.25,me.z);const w=toWorld(drag.dx,drag.dy);arrow.setDirection(w.multiplyScalar(-1).normalize());arrow.setLength(1+clamp(l/140,0,1)*2.5,.6,.45)}
+    }
+  }
+  else{cam.position.set(0,8.6*fit,10.2*fit);look=[0,-.2,.5]}
+  for(let i=dirt.length-1;i>=0;i--){const p=dirt[i];p.t-=dt;p.v.y-=14*dt;p.m.position.addScaledVector(p.v,dt);if(p.t<0){scene.remove(p.m);dirt.splice(i,1)}}
+  if(shake>.005){cam.position.x+=R(-shake,shake);cam.position.y+=R(-shake,shake);shake*=Math.exp(-9*dt)}
+  cam.lookAt(...look);
+  /* 土の穴より下は見せない */
+  ren.render(scene,cam);requestAnimationFrame(tick);
+}
+/* 地面より下の大根は土と地面で隠す */
+ground.position.y=-3.9;ground.scale.y=1;
+const bed=mesh(new THREE.CylinderGeometry(30,30,3.2,48),mat(0x9cc46a));bed.position.y=-2.3;bed.castShadow=false;
+field();requestAnimationFrame(tick);
+</script>
+</body>
+</html>
