@@ -61,7 +61,7 @@ button.main{background:#e8742c;color:#fff}
 </style>
 </head>
 <body>
-<div id="top"><b>野菜相撲 大根の陣</b><span><button id="camBtn" style="font-size:13px;padding:8px 12px">カメラ：見下ろし</button> <button id="sndBtn" style="font-size:13px;padding:8px 12px">音：あり</button> <button id="faceBtn">顔：あり</button></span></div>
+<div id="top"><b>野菜相撲 大根の陣</b><span><button id="camBtn" style="font-size:13px;padding:8px 12px">カメラ：追尾</button> <button id="sndBtn" style="font-size:13px;padding:8px 12px">音：あり</button> <button id="faceBtn">顔：あり</button></span></div>
 <div id="msg"></div>
 <div id="kimarite" hidden></div>
 <div id="menu" hidden></div>
@@ -97,7 +97,7 @@ const STAGES=[
   {name:'まな板',note:'四角くて角が広い',g:board,slip:1.15,edge:(x,z)=>Math.max(Math.abs(x),Math.abs(z))/3.8},
   {name:'氷の上',note:'よく滑る',g:ice,slip:.4,edge:(x,z)=>Math.hypot(x,z)/RING}];
 const CAMS=['見下ろし','横から','追尾'];
-let stage=0, camMode=0;
+let stage=0, camMode=2;
 function showStage(on){STAGES.forEach((t,i)=>{t.g.visible=on&&i===stage;t.g.scale.set(1,1,1)})}
 const soil=new THREE.Group();scene.add(soil);
 mesh(new THREE.CylinderGeometry(2,2.6,.7,32),mat(0x7a5030),soil).position.y=-.35;
@@ -245,7 +245,7 @@ function menu(view){
 }
 
 /* ---- 状態 ---- */
-let faceOn=true, state='field', me=null, foe=null, mine=null, pull=0, holding=false, popT=0, wins=0, drag=null, shake=0, stop=0, clock=0, buried=null, dirt=[], rival=null, level=1, mode='vs', best=store.get('best',0), slow=0, lastResult=null, soundOn=store.get('sound',true);
+let intro='', faceOn=true, state='field', me=null, foe=null, mine=null, pull=0, holding=false, popT=0, wins=0, drag=null, shake=0, stop=0, clock=0, buried=null, dirt=[], rival=null, level=1, mode='vs', best=store.get('best',0), slow=0, lastResult=null, soundOn=store.get('sound',true);
 const msg=t=>$('#msg').textContent=t;
 function buttons(list){const b=$('#btns');b.innerHTML='';for(const[t,f,c]of list){const x=document.createElement('button');x.textContent=t;x.className=c||'';x.onclick=f;b.appendChild(x)}return b}
 function clear(){$('#menu').hidden=true;$('#kimarite').hidden=true;slow=0;for(const f of[me,foe])if(f)scene.remove(f.o);me=foe=null;if(buried){scene.remove(buried);buried=null}dirt.forEach(p=>scene.remove(p.m));dirt=[];arrow.visible=false;drag=null}
@@ -283,16 +283,18 @@ function got(){
   buttons([['この子に決定',()=>menu(),'main'],['抜き直す',()=>field()],['📸 自慢',()=>shareVeg(mine)]]);
 }
 function fighter(d,x,z){
-  const o=build(d);scene.add(o);
+  /* 外側：傾き・位置・つぶれ（世界軸）、内側：相手の方を向く */
+  const body=build(d), o=new THREE.Group();o.add(body);o.userData=body.userData;scene.add(o);
+  body.rotation.y=Math.atan2(-x,-z);
   const wide=d.thick*(d.fork?1.55:1);
-  return{d,o,x,z,vx:0,vz:0,tx:0,tz:0,wx:0,wz:0,m:.5+d.kg,rad:d.thick+d.len*.09,
+  return{d,o,body,x,z,vx:0,vz:0,tx:0,tz:0,wx:0,wz:0,m:.5+d.kg,rad:d.thick+d.len*.09,
     stab:clamp(.55+wide*1.5-d.len*.18,.45,2),cd:0,mood:0,fall:0,hop:0,hitT:-9,hitV:0};
 }
 const cpuLevel=()=>mode==='daily'?2:mode==='streak'?Math.min(2,level+Math.floor(wins/3)):level;
 function battle(){
   const keep=mine;clear();state='fight';clock=0;soil.visible=false;showStage(true);camReset=true;$('#card').hidden=true;$('#meter').hidden=false;
-  me=fighter(keep,0,2.1);foe=fighter(rival,0,-2.1);foe.cd=1.8;me.cd=.6;
-  msg(mode==='daily'?`今日の横綱「${rival.name.slice(3)}」が相手だ！`:(mode==='streak'&&wins?`${wins+1}番目の相手「${rival.name}」`:'画面を下に引いて、離すと突撃！'));buttons([['やめる',()=>menu()]]);
+  me=fighter(keep,0,2.1);foe=fighter(rival,0,-2.1);foe.cd=1;me.cd=.1;clock=-1.4;
+  intro=mode==='daily'?`今日の横綱「${rival.name.slice(3)}」`:mode==='streak'&&wins?`${wins+1}番目「${rival.name}」`:`「${rival.name}」`;buttons([['やめる',()=>menu()]]);
 }
 function dash(f,dx,dz,power){
   const a=Math.atan2(dz,dx)+f.d.bend*.28, v=(4+5.5*power)/Math.pow(f.m,.3);
@@ -332,7 +334,7 @@ function step(f,dt){
   if(f.mood>0&&(f.mood-=dt)<=0)setMood(f.o,'normal');
 }
 function physics(dt){
-  clock+=dt;step(me,dt);step(foe,dt);
+  clock+=dt;if(clock<0)return;step(me,dt);step(foe,dt);
   const shrink=clamp(1-(clock-25)*.025,.45,1), edge=f=>STAGES[stage].edge(f.x,f.z)/shrink;STAGES[stage].g.scale.set(shrink,1,shrink);
   if(foe.cd<=0){
     const dx=me.x-foe.x,dz=me.z-foe.z,far=edge(foe)>(stage===2?.6:.75);
@@ -367,6 +369,12 @@ function physics(dt){
   }
 }
 function place(f,dt){
+  const o2=f===me?foe:me;
+  if(o2&&!(state==='end'&&f.fall>0)){
+    /* 顔を相手に向ける（ゆっくり回る） */
+    let a=Math.atan2(o2.x-f.x,o2.z-f.z)-f.body.rotation.y;a=Math.atan2(Math.sin(a),Math.cos(a));
+    f.body.rotation.y+=a*(1-Math.exp(-10*dt));
+  }
   if(state==='end'){
     const l=Math.hypot(f.tx,f.tz)||1, loser=f.mood<0||f.o.userData.moods.down.visible;
     if(loser){f.fall=Math.min(1,f.fall+dt*2.5);const a=Math.min(1.5,l+(1.5-l)*f.fall);f.o.rotation.set(f.tz/l*a,0,-f.tx/l*a);if(f.out){f.x+=f.x*dt*.5*(1-f.fall);f.z+=f.z*dt*.5*(1-f.fall)}}
@@ -390,12 +398,14 @@ function battleCam(dt,fit){
   else if(camMode===1){p.set(13.5*fit,5.6*fit,0);l.set(0,.7,0)}
   else{
     const d=new THREE.Vector3(foe.x-me.x,0,foe.z-me.z);if(d.lengthSq()<.04)d.copy(fwd);d.normalize();
-    p.set(me.x,7.4,me.z).addScaledVector(d,-10.5);l.set(me.x,.8,me.z).addScaledVector(d,2.5);
+    const side=new THREE.Vector3(-d.z,0,d.x);
+    p.set(me.x,6.2,me.z).addScaledVector(d,-9).addScaledVector(side,2.4);l.set(me.x,.8,me.z).addScaledVector(d,2.8);
   }
   if(state==='end'){
     /* 決着の瞬間は負けた側に寄る */
-    const L=me.o.userData.moods.down.visible?me:foe, back=p.clone().sub(l).normalize(), r=Math.hypot(L.x,L.z), k=r>RING?RING/r:1;
-    l.set(L.x*k,.5,L.z*k);p.copy(l).addScaledVector(back,slow>0?8:10.5);
+    const L=me.o.userData.moods.down.visible?me:foe, W=L===me?foe:me, r=Math.hypot(L.x,L.z), k=r>RING?RING/r:1;
+    const v=new THREE.Vector3(W.x-L.x,0,W.z-L.z);if(v.lengthSq()<.01)v.set(0,0,1);v.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),1.15);
+    l.set(L.x*k,.5,L.z*k);const dist=slow>0?7.5:9.5;p.copy(l).addScaledVector(v,dist).add(new THREE.Vector3(0,dist*.75,0));
   }
   /* 引いている間は視点を固定して狙いがぶれないようにする */
   if(camReset){camPos.copy(p);camLook.copy(l);camReset=false}
@@ -408,7 +418,7 @@ cv.onpointermove=e=>{if(drag){drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y}
 cv.onpointercancel=()=>drag=null;
 cv.onpointerup=()=>{
   if(!drag||state!=='fight')return;const l=Math.hypot(drag.dx,drag.dy);
-  const w=toWorld(drag.dx,drag.dy);if(l>20&&me.cd<=0)dash(me,-w.x,-w.z,clamp(l/140,.15,1));
+  const w=toWorld(drag.dx,drag.dy);if(l>20&&me.cd<=0&&clock>=-.55)dash(me,-w.x,-w.z,clamp(l/140,.15,1));
   drag=null;
 };
 const toggleFace=()=>{faceOn=!faceOn;$('#faceBtn').textContent='顔：'+(faceOn?'あり':'なし');for(const o of[buried,me&&me.o,foe&&foe.o])if(o)o.userData.face.visible=faceOn};
@@ -508,6 +518,7 @@ function tick(now){
       place(me,dt*ts);place(foe,dt*ts);
     }
     if(state==='fight'){
+      if(clock<0)msg(clock<-.55?intro+'　はっけよい…':'のこった！');else if(clock<2.5&&!wins)msg('画面を下に引いて、離すと突撃！');else if(clock<2.5)msg('');
       $('#meter i').style.width=clamp(1-me.cd/(.55+me.m*.35),0,1)*100+'%';
       if(clock>25)msg('土俵が縮むぞ！');
       const l=drag?Math.hypot(drag.dx,drag.dy):0;arrow.visible=l>20;
