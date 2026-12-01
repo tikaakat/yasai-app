@@ -21,6 +21,9 @@ button.main{background:#e8742c;color:#fff}
 #btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 #meter{height:14px;background:#0002;border-radius:7px;overflow:hidden;margin-bottom:10px}#meter i{display:block;height:100%;width:0;background:#e8742c}
 [hidden]{display:none!important}
+#hp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;font-size:12px;font-weight:bold;text-shadow:0 0 4px #fff}
+#hp .bar{height:12px;background:#0003;border-radius:6px;margin-top:3px}#hp .bar i{background:#3f8f3a;border-radius:6px;transition:background .3s}
+#hp .foe{text-align:right}#hp .foe .bar{transform:scaleX(-1)}#hp .foe .bar i{background:#d9582b}#hp .bar i.low{background:#c62828!important;animation:blink .5s infinite alternate}@keyframes blink{to{opacity:.45}}
 #kimarite{position:fixed;top:22%;left:0;right:0;text-align:center;pointer-events:none;z-index:1}
 #kimarite b{display:inline-block;font:900 clamp(44px,14vw,84px)/1.1 serif;color:#fff;background:#b3261e;padding:6px 22px 10px;border-radius:10px;border:4px solid #fff;box-shadow:0 6px 0 #0004;writing-mode:horizontal-tb;animation:stamp .45s cubic-bezier(.2,1.6,.4,1) both}
 #kimarite small{display:block;margin-top:8px;font-weight:bold;font-size:16px;color:#3a2a18;text-shadow:0 0 6px #fff,0 0 6px #fff}
@@ -65,7 +68,7 @@ button.main{background:#e8742c;color:#fff}
 <div id="msg"></div>
 <div id="kimarite" hidden></div>
 <div id="menu" hidden></div>
-<div id="panel"><div id="meter"><i></i></div><div id="card" hidden></div><div id="btns"></div></div>
+<div id="panel"><div id="hp" hidden><div class="hp"><span id="hpN1"></span><div class="bar"><i id="hp1"></i></div></div><div class="hp foe"><span id="hpN2"></span><div class="bar"><i id="hp2"></i></div></div></div><div id="meter"><i></i></div><div id="card" hidden></div><div id="btns"></div></div>
 <script>setTimeout(()=>{if(!window.__ok)document.getElementById('msg').textContent='3Dの読み込みに失敗しました。再読み込みしてください'},10000)</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
@@ -108,10 +111,28 @@ function hashStr(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){
 function seeded(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const SH1=['練馬','三浦','青首','聖護院','白峰','雪見','霜月','冬晴','守口','亀戸','大蔵','辛味'];
 const SH2=['山','錦','海','富士','龍','嵐','丸','花','颯','鳳'];
+/* 名前の法則：文字の種類で大根の性格が決まる（乱数のゆらぎも少し入る） */
+function nameTraits(name){
+  const c=[...name], n=c.length, cnt=re=>c.filter(x=>re.test(x)).length;
+  const daku=[...name.normalize('NFD')].filter(x=>x==='\u3099'||x==='\u309A').length;
+  return{n,daku,kanji:cnt(/[\u4E00-\u9FFF々]/)/n,kata:cnt(/[\u30A1-\u30FA]/)/n,small:cnt(/[ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ]/),bar:cnt(/[ー〜~]/),
+    gold:/金|黄|ゴールド|きん|キン/.test(name),sakura:/桜|島|さくら|サクラ|丸|まる|マル/.test(name),fork:/二|ふた|フタ|股|双|W/i.test(name)};
+}
 function roll(name,key){
   const k=key||name, rnd=k?seeded(hashStr('大根:'+k)):Math.random, r=(a,b)=>a+rnd()*(b-a);
-  const g=rnd(), kind=g<1/50?'gold':g<1/50+1/25?'sakura':g<1/50+1/25+1/8?'fork':'';
+  const t=name?nameTraits(name):null;
+  const pg=t&&t.gold?1/5:1/50, ps=t&&t.sakura?1/4:1/25, pf=t&&t.fork?1/3:1/8;
+  const g=rnd(), kind=g<pg?'gold':g<pg+ps?'sakura':g<pg+ps+pf?'fork':'';
   const d={kind,fork:kind==='fork',len:r(1.5,3.2),thick:r(.32,.7),bend:Math.pow(rnd(),2)*(rnd()<.5?-1:1),dense:r(.85,1.15),tint:rnd()};
+  if(t){
+    /* 文字数→背の高さ、伸ばし棒→さらに伸びる */
+    d.len=clamp(.6*(1.2+t.n*.33+t.bar*.35)+.4*d.len,1.5,3.2);
+    /* 濁点・漢字→太く重い、小さい文字→細く軽い */
+    d.thick=clamp(.4*d.thick+.6*(.42+t.daku*.07+t.kanji*.16-t.small*.07),.32,.7);
+    d.dense=clamp(d.dense+t.daku*.04+t.kanji*.08,.85,1.25);
+    /* カタカナ→ひねくれる、漢字→まっすぐ */
+    const sgn=d.bend<0?-1:1;d.bend=sgn*clamp(Math.abs(d.bend)*(1-t.kanji*.7)+t.kata*.55,0,1);
+  }
   if(kind==='sakura'){d.len=r(1.35,1.7);d.thick=r(.78,.98);d.bend*=.3}
   if(kind==='gold')d.dense=r(1.25,1.4);
   d.kg=d.len*d.thick*d.thick*1.5*d.dense*(d.fork?1.12:1)*(kind==='sakura'?.8:1);
@@ -119,12 +140,14 @@ function roll(name,key){
   d.name=name||SH1[rnd()*SH1.length|0]+SH2[rnd()*SH2.length|0];
   return d;
 }
-function tube(h,rad,off,m,parent){
-  const g=new THREE.CylinderGeometry(1,1,h,28,30,false), p=g.attributes.position;
+function tube(h,rad,off,m,parent,col){
+  const g=new THREE.CylinderGeometry(1,1,h,28,30,false), p=g.attributes.position, cs=col&&new Float32Array(p.count*3), c=new THREE.Color();
   for(let i=0;i<p.count;i++){
     const t=clamp(p.getY(i)/h+.5,0,1), r=rad(t), o=off(t);
     p.setXYZ(i,p.getX(i)*r+o[0],t*h+o[1],p.getZ(i)*r+o[2]);
+    if(cs){col(t,c);cs.set([c.r,c.g,c.b],i*3)}
   }
+  if(cs)g.setAttribute('color',new THREE.BufferAttribute(cs,3));
   g.computeVertexNormals();return mesh(g,m,parent);
 }
 const baseProfile=t=> t<.18? .22+.7*Math.sin(t/.18*Math.PI/2) : t<.9? .92+.08*Math.sin((t-.18)/.72*Math.PI) : .92*Math.sqrt(Math.max(.04,1-Math.pow((t-.9)/.1,2)));
@@ -132,12 +155,21 @@ const roundProfile=t=>.2+.8*Math.pow(Math.sin(Math.PI*clamp(t*.96+.02,0,1)),.55)
 function build(d){
   const br=seeded(d.seed||1), R=(a,b)=>a+br()*(b-a), profile=d.kind==='sakura'?roundProfile:baseProfile;
   const g=new THREE.Group(), white=new THREE.Color(0xfffaf0).lerp(new THREE.Color(0xf3ead0),d.tint);
-  const skin=d.kind==='gold'?new THREE.MeshStandardMaterial({color:0xffd24a,roughness:.3,metalness:.2,emissive:0x8a5a00}):mat(white);
+  const gold=d.kind==='gold', skin=gold?new THREE.MeshStandardMaterial({color:0xffd24a,roughness:.3,metalness:.2,emissive:0x8a5a00}):new THREE.MeshStandardMaterial({color:0xffffff,roughness:.6,vertexColors:true});
+  /* 青首：上の方だけ薄い緑になる */
+  const neckG=new THREE.Color(0xc9e29a), top=d.kind==='sakura'?.8:.62, paint=(t,c)=>c.copy(white).lerp(neckG,clamp((t-top)/(1-top),0,1)**1.3*.85);
   const bx=t=>d.bend*.8*(Math.sin(t*Math.PI)-.3*(1-t));
   const base=d.fork?d.len*.34:0, h=d.len-base;
-  tube(h,t=>d.thick*(d.fork?(t<.1?.8+2*t:t>.9?profile(t):.96):profile(t)),t=>[bx(t),base,0],skin,g);
+  tube(h,t=>d.thick*(d.fork?(t<.1?.8+2*t:t>.9?profile(t):.96):profile(t)),t=>[bx(t),base,0],skin,g,gold?null:(t,c)=>paint((base+t*h)/d.len,c));
   if(d.fork)for(const s of[-1,1])
-    tube(base+.2,t=>d.thick*(.2+.3*t),t=>[bx(0)+s*d.thick*(.8-.5*t),0,0],skin,g);
+    tube(base+.2,t=>d.thick*(.2+.3*t),t=>[bx(0)+s*d.thick*(.8-.5*t),0,0],skin,g,gold?null:(t,c)=>c.copy(white));
+  /* ひげ根 */
+  const rootM=mat(gold?0xe0b030:0xe8dcc0);
+  for(let i=0;i<5;i++){
+    const t=R(.1,.5), y=base+h*t, ang=R(0,Math.PI*2), rr=d.thick*profile(t)*(d.fork?.96:1), L=R(.12,.24);
+    const rt=mesh(new THREE.CylinderGeometry(.008,.014,L,4),rootM,g);
+    rt.position.set(bx(t)+Math.cos(ang)*(rr+L*.4),y,Math.sin(ang)*(rr+L*.4));rt.rotation.set(Math.sin(ang)*1.2,0,-Math.cos(ang)*1.2-.3);
+  }
   const neck=new THREE.Group();neck.position.set(bx(1),d.len-.04,0);g.add(neck);
   mesh(new THREE.CylinderGeometry(d.thick*.35,d.thick*.5,.14,16),mat(0xc3dc8a),neck);
   const leaf=mat(new THREE.Color().setHSL(.27+d.tint*.05,.55,.35));
@@ -160,6 +192,10 @@ function build(d){
     on(moods.down,line,s*e,0,.75);on(moods.down,line,s*e,0,-.75);
   }
   on(moods.normal,line,0,-.17);
+  const shine=new THREE.MeshBasicMaterial({color:0xffffff}), hl=new THREE.SphereGeometry(.018,6,5);
+  for(const s of[-1,1]){const o=new THREE.Mesh(hl,shine);o.position.set(s*e+.018,.022,Math.sqrt(Math.max(0,fr*fr-e*e))+.075);moods.normal.add(o)}
+  const blush=new THREE.MeshBasicMaterial({color:0xf4a3a3,transparent:true,opacity:.7}), bg=new THREE.SphereGeometry(.07,12,8);
+  for(const s of[-1,1]){const x=s*Math.min(e*1.55,fr*.8),o=new THREE.Mesh(bg,blush);o.scale.set(1.3,.7,.25);o.position.set(x,-.11,Math.sqrt(Math.max(0,fr*fr-x*x))+.01);face.add(o)}
   on(moods.hit,new THREE.SphereGeometry(.07,10,8),0,-.19);
   on(moods.down,line,0,-.19);
   Object.values(moods).forEach(m=>face.add(m));
@@ -241,7 +277,7 @@ function menu(view){
     const dex=store.get('dex',{}), have=DEX.filter(([t])=>dex[t]).length;
     m.innerHTML=`<div class="wrap"><div class="head"><b>野菜図鑑 ${have}/${DEX.length}</b><button data-a="back">もどる</button></div><div class="dex">`
      +DEX.map(([t,h])=>dex[t]?`<div><img src="${thumbOf(dex[t].d)}" style="width:100%;height:70px;object-fit:contain" alt="">${t}<br>${dex[t].n}本・最重${dex[t].d.kg.toFixed(2)}kg</div>`:`<div class="no"><em>？</em>？？？<br>${h}</div>`).join('')
-     +`</div><p class="spec">名前を入れて生やした大根も図鑑に載ります。<br>黄金大根が生える名前、探してみて。</p></div>`;
+     +`</div><p class="spec">名前を入れて生やした大根も図鑑に載ります。</p><section class="pc"><div class="who"><span>名前のうわさ</span></div><p class="spec" style="text-align:left;font-size:13px;line-height:1.8">・名前が長いと、背が伸びるらしい<br>・濁点（゛）が多いと、力持ちになるらしい<br>・カタカナの名前は、ひねくれるらしい<br>・ある漢字を入れると、光りやすいらしい…<br>・ほかにも、まだ見つかっていない法則があるらしい</p></section></div>`;
     m.querySelector('[data-a=back]').onclick=()=>menu();return;
   }
   const dw=store.get('daily',{})[today()];
@@ -250,7 +286,7 @@ function menu(view){
    +pcard(mine,'','自分',`<button data-a="field">🌱 畑で抜く</button><button data-a="name">✏️ 名前で生やす</button>`)+`<p class="spec" style="margin-top:-6px">今日あと <b>${Math.max(0,pullsLeft())}</b> 回抜けます（畑・名前 共通）</p>`
    +pcard(rival,'foe','相手','<button data-a="reroll">🎲</button><button data-a="rname">✏️</button><div class="seg">'+['弱','普','強'].map((t,i)=>`<button data-l="${i}" aria-pressed="${i===level}" class="${i===level?'sel':''}">${t}</button>`).join('')+'</div>')
    +'<div class="stages">'+STAGES.map((t,i)=>`<button data-s="${i}" aria-pressed="${i===stage}" class="${i===stage?'sel':''}">${t.name}<small>${t.note}</small></button>`).join('')+'</div>'
-   +`<div class="stages"><button data-auto="1" class="${autoOn?'sel':''}" aria-pressed="${autoOn}">オート＋介入<small>放っておいても戦う</small></button><button data-auto="0" class="${autoOn?'':'sel'}" aria-pressed="${!autoOn}">手動<small>全部自分で弾く</small></button></div>`
+   +`<div class="stages"><button data-auto="1" class="${autoOn?'sel':''}" aria-pressed="${autoOn}">オート<small>見守って応援</small></button><button data-auto="0" class="${autoOn?'':'sel'}" aria-pressed="${!autoOn}">手動<small>引いて突撃・タップで踏ん張り</small></button></div>`
    +`<div class="modes"><button data-a="streak" style="background:#3f8f3a">連勝チャレンジ<small>自己ベスト ${best}連勝・3勝ごとに相手が強くなる</small></button><button data-a="vs" style="background:#d9582b">VS CPU<small>この相手と1番勝負</small></button><button data-a="dex" style="background:#7a5030">野菜図鑑<small>${DEX.filter(([t])=>store.get('dex',{})[t]).length}/${DEX.length} 種</small></button><button data-a="share" style="background:#3a7bd5">📸 大根を自慢<small>画像つきでシェア</small></button></div></div>`;
   m.querySelector('#faceBtn2').onclick=()=>{toggleFace();again()};
   m.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{level=+b.dataset.l;again()});
@@ -273,7 +309,7 @@ function menu(view){
 let dodges=0, autoOn=store.get('auto',true), manualT=-9, simMode=false, simLv=1, intro='', faceOn=true, state='field', me=null, foe=null, mine=null, pull=0, holding=false, popT=0, wins=0, drag=null, shake=0, stop=0, clock=0, buried=null, dirt=[], rival=null, level=1, mode='vs', best=store.get('best',0), slow=0, lastResult=null, soundOn=store.get('sound',true);
 const msg=t=>$('#msg').textContent=t;
 function buttons(list){const b=$('#btns');b.innerHTML='';for(const[t,f,c]of list){const x=document.createElement('button');x.textContent=t;x.className=c||'';x.onclick=f;b.appendChild(x)}return b}
-function clear(){$('#menu').hidden=true;$('#kimarite').hidden=true;slow=0;for(const f of[me,foe])if(f)scene.remove(f.o);me=foe=null;if(buried){scene.remove(buried);buried=null}dirt.forEach(p=>scene.remove(p.m));dirt=[];arrow.visible=false;drag=null}
+function clear(){$('#menu').hidden=true;$('#hp').hidden=true;$('#kimarite').hidden=true;slow=0;for(const f of[me,foe])if(f)scene.remove(f.o);me=foe=null;if(buried){scene.remove(buried);buried=null}dirt.forEach(p=>scene.remove(p.m));dirt=[];arrow.visible=false;drag=null}
 function field(preset){
   clear();state='field';pull=0;holding=false;mine=preset||roll();soil.visible=true;showStage(false);$('#card').hidden=true;$('#meter').hidden=false;
   buried=build(mine);scene.add(buried);msg(preset?`「${mine.name}」の大根を抜こう`:'下のボタンを長押しして抜こう');
@@ -314,27 +350,29 @@ function fighter(d,x,z){
   body.rotation.y=Math.atan2(-x,-z);
   const wide=d.thick*(d.fork?1.55:1);
   return{d,o,body,x,z,vx:0,vz:0,tx:0,tz:0,wx:0,wz:0,m:.5+d.kg,rad:d.thick+d.len*.09,
-    stab:clamp(.55+wide*1.5-d.len*.1,.45,2),cd:0,mood:0,fall:0,hop:0,hitT:-9,hitV:0,brace:0,braceCd:0,dodgeT:-9};
+    stab:clamp(.55+wide*1.5-d.len*.1,.45,2),cd:0,mood:0,fall:0,hop:0,hitT:-9,hitV:0,brace:0,braceCd:0,dodgeT:-9,st:1};
 }
 const cpuLevel=()=>mode==='daily'?2:mode==='streak'?Math.min(2,level+Math.floor(wins/3)):level;
 function battle(){
-  const keep=mine;clear();state='fight';clock=0;soil.visible=false;showStage(true);camReset=true;$('#card').hidden=true;$('#meter').hidden=false;
+  const keep=mine;clear();state='fight';clock=0;soil.visible=false;showStage(true);camReset=true;$('#card').hidden=true;$('#meter').hidden=autoOn;$('#hp').hidden=false;
   frames=[];endAt=0;
   me=fighter(keep,0,2.1);foe=fighter(rival,0,-2.1);foe.cd=1;me.cd=.1;clock=-1.4;
+  $('#hpN1').textContent=mine.name;$('#hpN2').textContent=rival.name;
   intro=mode==='daily'?`今日の横綱「${rival.name.slice(3)}」`:mode==='streak'&&wins?`${wins+1}番目「${rival.name}」`:`「${rival.name}」`;buttons([['やめる',()=>menu()]]);
 }
 function dash(f,dx,dz,power){
-  const a=Math.atan2(dz,dx)+f.d.bend*.14, v=(4+5.5*power)/Math.pow(f.m,AGI);
+  const a=Math.atan2(dz,dx)+f.d.bend*.14, v=(4+5.5*power)/Math.pow(f.m,AGI)*(.45+.55*f.st);
+  f.st=Math.max(0,f.st-(.035+.06*power)*TIRE(f));
   f.vx+=Math.cos(a)*v;f.vz+=Math.sin(a)*v;
   f.wx+=Math.cos(a)*power*1.1;f.wz+=Math.sin(a)*power*1.1;
   f.cd=CD0+f.m*CD1;f.hop=.3;if(f===me)sfx('dash');
 }
 /* 負け方から決まり手を判定 */
 function kimarite(loser,winner,out){
-  const since=clock-loser.hitT, edgeW=STAGES[stage].edge(winner.x,winner.z);
+  const since=clock-Math.max(loser.hitT,loser.touchT||-9), edgeW=STAGES[stage].edge(winner.x,winner.z);
   if(out&&clock-winner.dodgeT<2.2&&clock-loser.dodgeT>2.2)return'いなし';
   if(clock-winner.dodgeT<1.5&&since>.3)return out?'いなし':'はたき込み';
-  if(since>.9)return out?(stage===2?'すべり出し':'勇み足'):'腰砕け';
+  if(since>.9)return out?(clock>SHRINK+2?'踏み切り':stage===2?'すべり出し':'勇み足'):'腰砕け';
   if(out){if(edgeW>.8)return'うっちゃり';return loser.hitV>5.5?'突き出し':loser.hitV>3?'押し出し':'寄り切り'}
   return loser.hitV>5?'押し倒し':'寄り倒し';
 }
@@ -355,20 +393,22 @@ function finish(win,out){
     :[['もう一度',again,'main'],mv,sh,['準備画面へ',()=>menu()]]);
 }
 /* 軽さの恩恵（重いほど一撃は重いが、軽いほど速く連続で動ける） */
-const AGI=.55, CD0=.4, CD1=.5;
+const SHRINK=14, AGI=.55, CD0=.4, CD1=.5;
+/* 体力：重いほど減りが速い。減ると押す力・踏ん張りが落ちる */
+const TIRE=f=>Math.pow(f.m/1.4,.45), REGEN=.05;
 /* 個性：のっぽは上からのしかかる、ひねくれはひねりが効く */
-const BONUS=f=>(1+Math.abs(f.d.bend)*.45+Math.max(0,f.d.len-2.2)*.35)/1.15*(f.d.kind==='gold'?1.2:1);
+const BONUS=f=>(1+Math.abs(f.d.bend)*.8+Math.max(0,f.d.len-2.2)*.35)/1.15*(f.d.kind==='gold'?1.2:1);
 /* 踏ん張り：短い間だけ倒れにくく・押されにくくなる */
-const STB=f=>f.stab*(f.brace>0?2:1);
+const STB=f=>f.stab*(f.brace>0?2:1)*(.65+.35*f.st);
 function brace(f){
   if(f.braceCd>0||state!=='fight'||clock<0)return;
-  f.brace=.7;f.braceCd=2.6;if(f===me){sfx('brace');msg('ふんばり！')}
+  f.brace=.7;f.braceCd=2.6;f.st=Math.max(0,f.st-.05*TIRE(f));if(f===me){sfx('brace');msg('ふんばり！')}
 }
 /* 自動で動く（CPUと、操作していないときの自分） */
 function ai(f,o,lv,edge){
   const far=edge(f)>(stage===2?.6:.75), miss=[1.8,.6,.2][lv];
-  if(far)dash(f,-f.x,-f.z,.25);else dash(f,o.x-f.x+R(-miss,miss),o.z-f.z+R(-miss,miss),R(.3,.85));
-  f.cd+=R(.4,1.1)*[2,1,.6][lv];
+  if(far)dash(f,-f.x,-f.z,.25);else{const dd=Math.hypot(o.x-f.x,o.z-f.z);dash(f,o.x-f.x+R(-miss,miss),o.z-f.z+R(-miss,miss),R(.3,.85)*clamp(dd/3,.5,1))}
+  f.cd+=R(.4,1.1)*[2,1,.6][lv]+(1-f.st)*.9;
 }
 /* いなし：突っ込んでくる相手を横にかわす。軽い大根ほど得意 */
 function aiDodge(f,o,lv,edge,dt){
@@ -386,8 +426,8 @@ function aiBrace(f,o,lv,edge,dt){
   const dx=f.x-o.x,dz=f.z-o.z,d=Math.hypot(dx,dz)||1,closing=(o.vx*dx+o.vz*dz)/d-(f.vx*dx+f.vz*dz)/d;
   if(d<2.6&&closing>2&&Math.random()<[.15,.4,.75][lv]*dt*12)brace(f);
 }
-function step(f,dt){
-  f.cd-=dt;f.hop=Math.max(0,f.hop-dt);f.brace-=dt;f.braceCd-=dt;
+function step(f,dt,edge){
+  f.cd-=dt;f.hop=Math.max(0,f.hop-dt);f.brace-=dt;f.braceCd-=dt;f.st=Math.min(1,f.st+REGEN*dt);
   const fr=Math.exp(-(f.d.fork?2.6:1.9)*STAGES[stage].slip*dt*(f.brace>0?2.4:1));f.vx*=fr;f.vz*=fr;f.x+=f.vx*dt;f.z+=f.vz*dt;
   const k=22*STB(f);
   f.wx+=-k*f.tx*dt;f.wz+=-k*f.tz*dt;const dm=Math.exp(-2.8*dt);f.wx*=dm;f.wz*=dm;
@@ -395,18 +435,21 @@ function step(f,dt){
   if(f.mood>0&&(f.mood-=dt)<=0)setMood(f.o,'normal');
 }
 function physics(dt){
-  clock+=dt;if(clock<0)return;step(me,dt);step(foe,dt);
-  const shrink=clamp(1-(clock-25)*.025,.45,1), edge=f=>STAGES[stage].edge(f.x,f.z)/shrink;STAGES[stage].g.scale.set(shrink,1,shrink);
+  clock+=dt;if(clock<0)return;
+  const shrink=clamp(1-(clock-SHRINK)*.03,.45,1), edge=f=>STAGES[stage].edge(f.x,f.z)/shrink;step(me,dt,edge);step(foe,dt,edge);STAGES[stage].g.scale.set(shrink,1,shrink);
   const lv=cpuLevel();
   if(!aiDodge(foe,me,lv,edge,dt)&&foe.cd<=0)ai(foe,me,lv,edge);
   aiBrace(foe,me,lv,edge,dt);
   /* 自分：しばらく触っていなければオートで動く（踏ん張りは手動のみ） */
-  if(autoOn&&me.cd<=0&&clock-manualT>1.1&&clock>.6)ai(me,foe,simLv,edge);
-  if(simMode){aiBrace(me,foe,simLv,edge,dt);aiDodge(me,foe,simLv,edge,dt)}
+  if(autoOn||simMode){if(!aiDodge(me,foe,simLv,edge,dt)&&me.cd<=0&&clock>.3)ai(me,foe,simLv,edge);aiBrace(me,foe,simLv,edge,dt)}
   let dx=foe.x-me.x,dz=foe.z-me.z,dist=Math.hypot(dx,dz)||.001,min=me.rad+foe.rad;
   if(dist<min){
     const nx=dx/dist,nz=dz/dist,over=min-dist,sum=me.m+foe.m;
     me.x-=nx*over*foe.m/sum;me.z-=nz*over*foe.m/sum;foe.x+=nx*over*me.m/sum;foe.z+=nz*over*me.m/sum;
+    /* 押し合い：体力と重さで押す力が決まり、押すほど体力を使う */
+    const P=f=>7*(.4+.6*f.st)*Math.pow(f.m,.9), net=(P(me)-P(foe))*dt;
+    me.vx+=nx*net/me.m*.5;me.vz+=nz*net/me.m*.5;foe.vx+=nx*net/foe.m;foe.vz+=nz*net/foe.m;
+    for(const f of[me,foe]){f.st=Math.max(0,f.st-dt*.07*TIRE(f));f.touchT=clock}
     const rel=(me.vx-foe.vx)*nx+(me.vz-foe.vz)*nz;
     if(rel>0){
       const j=1.65*rel/(1/me.m+1/foe.m);
@@ -416,7 +459,7 @@ function physics(dt){
         const hurt=(atk[1-i]+rel*.25)/(atk[0]+atk[1]+rel*.5+.001);
         const kick=s*j*hurt*(1+(f.d.len-1.5)*.15)*BONUS(i?me:foe)/(Math.pow(f.m,.5)*STB(f))*.8;
         f.wx+=nx*kick;f.wz+=nz*kick;
-        if(rel>.5){f.hitT=clock;f.hitV=rel}
+        if(rel>.5){f.hitT=clock;f.hitV=rel;f.st=Math.max(0,f.st-rel*.012)}
         if(rel>1.5){setMood(f.o,'hit');f.mood=.6}
       }
       if(rel>1.5){stop=.07;shake=Math.min(.3,rel*.045);burst((me.x+foe.x)/2,(me.z+foe.z)/2,12);sfx('hit',rel);if(rel>4&&navigator.vibrate)navigator.vibrate(30)}
@@ -446,7 +489,7 @@ function place(f,dt){
   }else{
     f.o.rotation.set(f.tz,0,-f.tx);
     f.o.position.set(f.x,Math.sin(f.hop/.3*Math.PI)*.35,f.z);
-    const sq=1+Math.sin(performance.now()/260+f.m*5)*.015-(f.mood>.45?.12:0)-(f.brace>0?.1:0);f.o.scale.set(2-sq,sq,2-sq);
+    const sq=1+Math.sin(performance.now()/(260-150*(1-f.st))+f.m*5)*(.015+(1-f.st)*.05)-(f.mood>.45?.12:0)-(f.brace>0?.1:0);f.o.scale.set(2-sq,sq,2-sq);
   }
 }
 const dg=new THREE.SphereGeometry(.09,6,5),dmat=mat(0x6b4526);
@@ -476,7 +519,7 @@ function battleCam(dt,fit){
   fwd.set(camLook.x-camPos.x,0,camLook.z-camPos.z).normalize();
 }
 $('#camBtn').onclick=()=>{camMode=(camMode+1)%3;drag=null;$('#camBtn').textContent='カメラ：'+CAMS[camMode]};
-cv.onpointerdown=e=>{if(state==='fight'){drag={x:e.clientX,y:e.clientY,dx:0,dy:0,t:performance.now()};cv.setPointerCapture(e.pointerId)}};
+cv.onpointerdown=e=>{if(state==='fight'&&!autoOn){drag={x:e.clientX,y:e.clientY,dx:0,dy:0,t:performance.now()};cv.setPointerCapture(e.pointerId)}};
 cv.onpointermove=e=>{if(drag){drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y}};
 cv.onpointercancel=()=>drag=null;
 cv.onpointerup=()=>{
@@ -640,9 +683,10 @@ function tick(now){
       place(me,dt*ts);place(foe,dt*ts);recordFrame(now);
     }
     if(state==='fight'){
-      if(clock<0)msg(clock<-.55?intro+'　はっけよい…':'のこった！');else if(clock<3.5&&!wins&&me.brace<=0)msg(autoOn?'自動で戦う！ 引いて離すと突撃・タップで踏ん張り':'引いて離すと突撃・タップで踏ん張り');else if(clock<3.5&&me.brace<=0)msg('');
+      if(clock<0)msg(clock<-.55?intro+'　はっけよい…':'のこった！');else if(clock<3.5&&!wins&&me.brace<=0)msg(autoOn?'自動で戦うぞ！ 体力に注目':'引いて離すと突撃・タップで踏ん張り');else if(clock<3.5&&me.brace<=0)msg('');
+      for(const[f,i]of[[me,1],[foe,2]]){const e=$('#hp'+i);e.style.width=f.st*100+'%';e.classList.toggle('low',f.st<.25)}
       $('#meter i').style.width=(me.brace>0?100:clamp(1-me.braceCd/2.6,0,1)*100)+'%';$('#meter i').style.background=me.braceCd<=0?'#3f8f3a':'#e8742c';
-      if(clock>25)msg('土俵が縮むぞ！');
+      if(clock>SHRINK)msg('土俵が縮むぞ！');
       const l=drag?Math.hypot(drag.dx,drag.dy):0;arrow.visible=l>20;
       if(l>20){arrow.position.set(me.x,.25,me.z);const w=toWorld(drag.dx,drag.dy);arrow.setDirection(w.multiplyScalar(-1).normalize());arrow.setLength(1+clamp(l/140,0,1)*2.5,.6,.45)}
     }
