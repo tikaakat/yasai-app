@@ -66,17 +66,17 @@ button.main{background:#e8742c;color:#fff}
 <div id="kimarite" hidden></div>
 <div id="menu" hidden></div>
 <div id="panel"><div id="meter"><i></i></div><div id="card" hidden></div><div id="btns"></div></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
-if(!window.THREE){document.getElementById('msg').textContent='3Dの読み込みに失敗しました。再読み込みしてください';}
+<script>setTimeout(()=>{if(!window.__ok)document.getElementById('msg').textContent='3Dの読み込みに失敗しました。再読み込みしてください'},10000)</script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 const $=s=>document.querySelector(s);
 const R=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xbfe3f5);
 const cam=new THREE.PerspectiveCamera(42,1,.1,100);
 const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.shadowMap.enabled=true;
 document.body.prepend(ren.domElement);
-scene.add(new THREE.HemisphereLight(0xffffff,0x8a6a45,.8));
-const sun=new THREE.DirectionalLight(0xffffff,.55);sun.position.set(4,10,6);sun.castShadow=true;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a6a45,.8*Math.PI));
+const sun=new THREE.DirectionalLight(0xffffff,.55*Math.PI);sun.position.set(4,10,6);sun.castShadow=true;
 Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9});sun.shadow.mapSize.set(1024,1024);scene.add(sun);
 const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.75});
 function mesh(g,m,p){const o=new THREE.Mesh(g,m);o.castShadow=true;o.receiveShadow=true;(p||scene).add(o);return o}
@@ -171,8 +171,8 @@ function setMood(g,k){for(const[n,m]of Object.entries(g.userData.moods))m.visibl
 /* ---- 準備画面 ---- */
 const tren=new THREE.WebGLRenderer({antialias:true,alpha:true});tren.setSize(360,360);
 const tscene=new THREE.Scene(), tcam=new THREE.PerspectiveCamera(30,1,.1,50);
-tscene.add(new THREE.HemisphereLight(0xffffff,0x8a6a45,.85));
-const tl=new THREE.DirectionalLight(0xffffff,.5);tl.position.set(4,8,6);tscene.add(tl);
+tscene.add(new THREE.HemisphereLight(0xffffff,0x8a6a45,.85*Math.PI));
+const tl=new THREE.DirectionalLight(0xffffff,.5*Math.PI);tl.position.set(4,8,6);tscene.add(tl);
 function thumb(d){
   const o=build(d);tscene.add(o);o.rotation.y=.12;o.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(o),c=box.getCenter(new THREE.Vector3()),sz=box.getSize(new THREE.Vector3());
@@ -657,7 +657,10 @@ function tick(now){
 /* 地面より下の大根は土と地面で隠す */
 ground.position.y=-3.9;ground.scale.y=1;
 const bed=mesh(new THREE.CylinderGeometry(30,30,3.2,48),mat(0x9cc46a));bed.position.y=-2.3;bed.castShadow=false;
-mine=store.get('mine',null);if(mine)menu();else field();requestAnimationFrame(tick);
+mine=store.get('mine',null);if(mine)menu();else field();requestAnimationFrame(tick);window.__ok=true;
+/* 動作確認用：ローカルファイルで開いたときだけ内部の変数に触れられるようにする */
+if(location.protocol==='file:')window.G=new Proxy({},{has:(_,k)=>{try{eval(k);return true}catch(e){return false}},get:(_,k)=>k===Symbol.unscopables?undefined:eval(k),set:(_,k,v)=>{eval(k+'=v');return true}});
 </script>
+<noscript>JavaScriptを有効にしてください</noscript>
 </body>
 </html>
