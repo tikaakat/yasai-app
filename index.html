@@ -118,29 +118,49 @@ const SH2=['山','錦','海','富士','龍','嵐','丸','花','颯','鳳'];
 /* ---- 品種：出現の重み・レア度・形と色 ---- */
 const TIER={B:['ざんねん','tb'],N:['',''],R:['レア','tr'],SR:['超レア','tsr'],SSR:['激レア','r2']};
 const VARIETIES=[
-  {id:'aokubi',n:'青首大根',t:'N',w:300,g:()=>{}},
+  {id:'aokubi',n:'青首大根',t:'N',w:220,g:()=>{}},
+  {id:'shirokubi',n:'白首大根',t:'N',w:55,g:d=>{d.neck=0}},
+  {id:'debu',n:'ぽっちゃり大根',t:'N',w:50,g:(d,r)=>{d.len=r(1.7,2.2);d.thick=r(.68,.8)}},
+  {id:'nemuri',n:'ねむり大根',t:'N',w:45,g:d=>{d.sleepy=true}},
+  {id:'doronko',n:'泥んこ大根',t:'N',w:45,g:d=>{d.pattern='dirt'}},
   {id:'nerima',n:'練馬大根',t:'N',w:90,g:(d,r)=>{d.len=r(2.6,3.2);d.thick=r(.32,.44);d.shape='taper';d.neck=.2}},
   {id:'miura',n:'三浦大根',t:'N',w:80,g:(d,r)=>{d.len=r(2,2.6);d.thick=r(.56,.7);d.shape='bulge';d.neck=.2}},
   {id:'mini',n:'ミニ大根',t:'N',w:70,g:(d,r)=>{d.len=r(1.15,1.5);d.thick=r(.28,.38)}},
   {id:'magari',n:'ひねくれ大根',t:'N',w:70,g:(d,r,rnd)=>{d.bend=(rnd()<.5?-1:1)*r(.7,1)}},
   {id:'chigire',n:'ちぎれ大根',t:'B',w:60,g:d=>{d.broken=true;d.len*=.5}},
   {id:'happa',n:'葉っぱだけ',t:'B',w:30,g:d=>{d.leafOnly=true;d.len=.3;d.thick=.15}},
+  {id:'shinabi',n:'しなびた大根',t:'B',w:30,g:(d,r)=>{d.wrinkle=true;d.dense=r(.65,.75);d.skin=0xd9c9a0;d.droop=true}},
   {id:'shogoin',n:'聖護院大根',t:'R',w:50,g:(d,r)=>{d.len=r(1.25,1.5);d.thick=r(.62,.78);d.shape='round';d.bend*=.2}},
   {id:'beni',n:'紅大根',t:'R',w:40,g:d=>{d.skin=0xd8364a;d.neck=.25}},
   {id:'murasaki',n:'紫大根',t:'R',w:35,g:d=>{d.skin=0x7d3fa0;d.neck=.2}},
   {id:'futamata',n:'二股大根',t:'R',w:40,g:d=>{d.legs=2}},
   {id:'mojya',n:'もじゃもじゃ大根',t:'R',w:30,g:d=>{d.roots=45}},
   {id:'nejire',n:'ねじれ大根',t:'R',w:30,g:(d,r)=>{d.twist=r(.1,.17)}},
+  {id:'kobu',n:'こぶ大根',t:'R',w:25,g:d=>{d.bumps=true}},
+  {id:'futago',n:'双子大根',t:'R',w:22,g:d=>{d.twin=true;d.wide=1.45}},
+  {id:'buchi',n:'ぶち大根',t:'R',w:25,g:d=>{d.pattern='spots'}},
+  {id:'shima',n:'しましま大根',t:'R',w:25,g:d=>{d.pattern='stripes'}},
+  {id:'kouhaku',n:'紅白大根',t:'R',w:22,g:d=>{d.pattern='kouhaku';d.luck=.12}},
+  {id:'yukishita',n:'雪下大根',t:'R',w:22,g:d=>{d.snow=true;d.neck=.3}},
+  {id:'ooba',n:'大葉っぱ大根',t:'R',w:22,g:d=>{d.bigLeaf=true}},
   {id:'kuro',n:'黒大根',t:'SR',w:15,g:(d,r)=>{d.skin=0x2c2622;d.dense=r(1.15,1.3);d.neck=0}},
   {id:'moriguchi',n:'守口大根',t:'SR',w:15,g:(d,r)=>{d.len=r(3.6,4.3);d.thick=r(.24,.32);d.shape='taper';d.neck=.15;d.root=.6}},
   {id:'sakurajima',n:'桜島大根',t:'SR',w:12,g:(d,r)=>{d.len=r(1.4,1.75);d.thick=r(.82,1);d.shape='round';d.bend*=.2}},
   {id:'hana',n:'花咲き大根',t:'SR',w:12,g:d=>{d.flower=true}},
   {id:'ojisan',n:'おじさん大根',t:'SR',w:10,g:d=>{d.mustache=true}},
+  {id:'megane',n:'メガネ大根',t:'SR',w:10,g:d=>{d.glasses=true}},
+  {id:'mawashi',n:'まわし大根',t:'SR',w:10,g:d=>{d.mawashi=0x2b3a67;d.root=.3}},
+  {id:'chonmage',n:'ちょんまげ大根',t:'SR',w:9,g:d=>{d.mage=true;d.atk=1.1}},
+  {id:'yakou',n:'夜光大根',t:'SR',w:9,g:d=>{d.glow=0x29d3c4;d.skin=0xc8fff6;d.neck=0}},
   {id:'radish',n:'ラディッシュ',t:'SR',w:15,g:(d,r)=>{d.len=r(.95,1.2);d.thick=r(.46,.56);d.shape='round';d.skin=0xd62c4a;d.tip=0xfff6ee;d.neck=0}},
   {id:'mitsumata',n:'三股大根',t:'SSR',w:5,g:d=>{d.legs=3}},
   {id:'ougon',n:'黄金大根',t:'SSR',w:5,g:(d,r)=>{d.gold=true;d.dense=r(1.25,1.4)}},
   {id:'ningen',n:'大根人間',t:'SSR',w:3,g:d=>{d.legs=2;d.arms=true}},
-  {id:'niji',n:'虹色大根',t:'SSR',w:2,g:d=>{d.rainbow=true}}];
+  {id:'niji',n:'虹色大根',t:'SSR',w:2,g:d=>{d.rainbow=true}},
+  {id:'yokozuna',n:'横綱大根',t:'SSR',w:2,g:(d,r)=>{d.mawashi=0x5a2a7a;d.tsuna=true;d.mage=true;d.root=.5;d.atk=1.15;d.thick=r(.58,.7)}},
+  {id:'uchu',n:'宇宙大根',t:'SSR',w:2,g:d=>{d.pattern='stars';d.skin=0x1b2350;d.glow=0x26306e;d.neck=0;d.luck=.2}},
+  {id:'suisho',n:'水晶大根',t:'SSR',w:2,g:(d,r)=>{d.crystal=true;d.dense=r(1.3,1.45)}},
+  {id:'oni',n:'鬼大根',t:'SSR',w:2,g:d=>{d.skin=0xc8322a;d.horns=true;d.angry=true;d.neck=0;d.atk=1.2}}];
 const VBY=Object.fromEntries(VARIETIES.map(v=>[v.id,v])), VW=VARIETIES.reduce((a,v)=>a+v.w,0);
 const vOf=d=>VBY[d.v]||VBY.aokubi;
 /* key を渡すとその文字列で毎回同じ大根になる（今日の横綱用） */
@@ -150,7 +170,7 @@ function roll(key,noJunk){
   const d={v:v.id,len:r(1.5,3.2),thick:r(.32,.7),bend:Math.pow(rnd(),2)*(rnd()<.5?-1:1),dense:r(.85,1.15),tint:rnd(),legs:0,neck:.85,shape:'base'};
   v.g(d,r,rnd);
   d.fork=d.legs>=2;
-  d.kg=d.len*d.thick*d.thick*1.5*d.dense*(d.legs?1+.06*d.legs:1)*(d.shape==='round'?.8:1);
+  d.kg=d.len*d.thick*d.thick*1.5*d.dense*(d.legs?1+.06*d.legs:1)*(d.shape==='round'?.8:1)*(d.twin?1.7:1);
   d.seed=rnd()*1e9|0;
   d.name=SH1[rnd()*SH1.length|0]+SH2[rnd()*SH2.length|0];
   return d;
@@ -160,7 +180,7 @@ function tube(h,rad,off,m,parent,col){
   for(let i=0;i<p.count;i++){
     const t=clamp(p.getY(i)/h+.5,0,1), x=p.getX(i), z=p.getZ(i), r=rad(t,Math.atan2(z,x)), o=off(t);
     p.setXYZ(i,x*r+o[0],t*h+o[1],z*r+o[2]);
-    if(cs){col(t,c);cs.set([c.r,c.g,c.b],i*3)}
+    if(cs){col(t,c,Math.atan2(z,x));cs.set([c.r,c.g,c.b],i*3)}
   }
   if(cs)g.setAttribute('color',new THREE.BufferAttribute(cs,3));
   g.computeVertexNormals();return mesh(g,m,parent);
@@ -174,12 +194,22 @@ function build(d){
   const br=seeded(d.seed||1), R=(a,b)=>a+br()*(b-a), p0=PROFILES[d.shape]||baseProfile, profile=d.broken?t=>p0(.45+.55*t):p0;
   const g=new THREE.Group(), white=new THREE.Color(0xfffaf0).lerp(new THREE.Color(0xf3ead0),d.tint);
   const gold=!!d.gold, skinC=d.skin!=null?new THREE.Color(d.skin):white;
-  const skin=gold?new THREE.MeshStandardMaterial({color:0xffd24a,roughness:.3,metalness:.2,emissive:0x8a5a00}):new THREE.MeshStandardMaterial({color:0xffffff,roughness:d.skin===0x2c2622?.45:.6,vertexColors:true});
+  const skin=gold?new THREE.MeshStandardMaterial({color:0xffd24a,roughness:.3,metalness:.2,emissive:0x8a5a00})
+    :d.crystal?new THREE.MeshStandardMaterial({color:0xcff4ff,roughness:.05,metalness:.1,transparent:true,opacity:.55,emissive:0x2a5a70})
+    :new THREE.MeshStandardMaterial({color:0xffffff,roughness:d.skin===0x2c2622?.45:.6,vertexColors:true,emissive:d.glow||0,emissiveIntensity:d.glow?.55:0});
   /* 色：上の方は薄い緑（青首）、ラディッシュは先だけ白、虹色は下から上へ色が変わる */
   const neckG=new THREE.Color(0xc9e29a), top=d.shape==='round'?.8:.62;
-  const paint=(t,c)=>{
+  const PAT={dirt:new THREE.Color(0x7a5a3a),spots:new THREE.Color(0x6a2c80),stripes:new THREE.Color(0x8fc06a),kouhaku:new THREE.Color(0xd8364a),stars:new THREE.Color(0xffffff)};
+  const paint=(t,c,a=0)=>{
     if(d.rainbow)return c.setHSL((t*.85+d.tint*.1)%1,.75,.62);
     c.copy(skinC);if(d.tip!=null)c.lerp(new THREE.Color(d.tip),clamp((.3-t)/.3,0,1));
+    /* 模様 */
+    const pt=d.pattern;
+    if(pt==='dirt'&&Math.sin(a*3+t*9+d.tint*9)*Math.sin(a*5-t*13)>.2)c.lerp(PAT.dirt,.7);
+    if(pt==='spots'&&Math.sin(a*4+d.tint*6)*Math.sin(t*14)>.55)c.copy(PAT.spots);
+    if(pt==='stripes'&&Math.sin(t*42)>.1)c.lerp(PAT.stripes,.75);
+    if(pt==='kouhaku'&&Math.cos(a)>0)c.copy(PAT.kouhaku);
+    if(pt==='stars'){const h=Math.sin(Math.round(a*40)*91.7+Math.round(t*90)*47.3)*43758.5;if(h-Math.floor(h)>.93)return c.copy(PAT.stars)}
     return c.lerp(neckG,clamp((t-top)/(1-top),0,1)**1.3*d.neck);
   };
   const ud={face:new THREE.Group(),moods:{normal:new THREE.Group(),hit:new THREE.Group(),down:new THREE.Group()}};
@@ -190,8 +220,25 @@ function build(d){
     /* 葉っぱだけ：ちぎれた根元が少し残る */
     mesh(new THREE.CylinderGeometry(.13,.09,.3,12),mat(white),g).position.y=d.len-.15;
   }else{
-    const twist=d.twist||0, rad=(t,a)=>d.thick*(legs?(t<.1?.8+2*t:t>.9?profile(t):.96):profile(t))*(twist?1+twist*Math.sin(3*a+t*16):1);
-    tube(h,rad,t=>[bx(t),base,0],skin,g,gold?null:(t,c)=>paint((base+t*h)/d.len,c));
+    const twist=d.twist||0, rad=(t,a)=>d.thick*(legs?(t<.1?.8+2*t:t>.9?profile(t):.96):profile(t))*(twist?1+twist*Math.sin(3*a+t*16):1)
+      *(d.bumps?1+.32*Math.max(0,Math.sin(5*a+1.3)*Math.sin(t*11)):1)*(d.wrinkle?1+.04*Math.sin(a*14+t*30)+.025*Math.sin(t*55):1);
+    const vc=gold||d.crystal?null:(t,c,a)=>paint((base+t*h)/d.len,c,a);
+    tube(h,rad,t=>[bx(t),base,0],skin,g,vc);
+    if(d.twin){
+      /* 双子：となりにもう一本くっついている */
+      const tw=new THREE.Group();tw.position.x=d.thick*1.35;tw.rotation.z=-.12;tw.scale.setScalar(.82);g.add(tw);
+      tube(h,rad,t=>[bx(t),0,0],skin,tw,vc);
+      const n2=new THREE.Group();n2.position.set(bx(1),h-.04,0);tw.add(n2);
+      for(let i=0;i<4;i++){const a=new THREE.Group();a.rotation.set(0,i/4*6.28,R(.3,.7));n2.add(a);const L=R(.5,.8);mesh(new THREE.CylinderGeometry(.025,.04,L,6),mat(0xa9cc6c),a).position.y=L/2;const b=mesh(new THREE.SphereGeometry(.26,10,8),mat(0x4f8a3a),a);b.scale.set(.6,1.4,.16);b.position.y=L+.18}
+    }
+    if(d.mawashi!=null){
+      /* まわし：腰に巻いた帯と前の下がり */
+      const t0=.2, rr=d.thick*profile(t0)*(legs?.96:1)+.03, band=mesh(new THREE.CylinderGeometry(rr,rr*1.02,h*.13,24,1,true),new THREE.MeshStandardMaterial({color:d.mawashi,roughness:.8,side:THREE.DoubleSide}),g);
+      band.position.set(bx(t0),base+h*t0,0);
+      for(let i=-2;i<=2;i++){const sg=mesh(new THREE.BoxGeometry(.035,h*.16,.02),mat(d.mawashi),g);sg.position.set(bx(t0)+i*.07,base+h*(t0-.12),rr+.01)}
+      if(d.tsuna){const ts=mesh(new THREE.TorusGeometry(rr+.04,.07,8,24),mat(0xfbf6e8),g);ts.rotation.x=Math.PI/2;ts.position.set(bx(t0),base+h*(t0+.05),0);
+        for(const s of[-1,0,1]){const sh=mesh(new THREE.BoxGeometry(.09,.22,.01),mat(0xffffff),g);sh.position.set(bx(t0)+s*.17,base+h*(t0+.05)-.15,rr+.1);sh.rotation.z=s*.15}}
+    }
     if(legs)for(let k=0;k<legs;k++){
       const a=legs===2?k*Math.PI:Math.PI/2+k*Math.PI*2/3;
       tube(base+.2,t=>d.thick*(.2+.3*t),t=>[bx(0)+Math.cos(a)*d.thick*(.8-.5*t),0,Math.sin(a)*d.thick*(.8-.5*t)],skin,g,gold?null:(t,c)=>paint(0,c));
@@ -214,13 +261,22 @@ function build(d){
     }
   }
   mesh(new THREE.CylinderGeometry(Math.max(.08,d.thick*.35),Math.max(.1,d.thick*.5),.14,16),mat(0xc3dc8a),neck);
-  const leaf=mat(new THREE.Color().setHSL(.27+d.tint*.05,.55,.35)), nl=d.leafOnly?9:7;
+  const leaf=mat(d.droop?0x8a8a4a:new THREE.Color().setHSL(.27+d.tint*.05,.55,.35)), nl=d.mage?0:d.leafOnly?9:7, ls=d.bigLeaf?2:1;
   for(let i=0;i<nl;i++){
-    const a=new THREE.Group();a.rotation.set(0,i/nl*Math.PI*2,R(.25,.75));neck.add(a);
-    const L=R(.6,1.1)*(d.leafOnly?1.2:1);
-    mesh(new THREE.CylinderGeometry(.025,.045,L,6),mat(0xa9cc6c),a).position.y=L/2;
-    const b=mesh(new THREE.SphereGeometry(.3,10,8),leaf,a);b.scale.set(.6,1.4,.16);b.position.y=L+.2;
+    const a=new THREE.Group();a.rotation.set(0,i/nl*Math.PI*2,d.droop?R(1.2,1.6):R(.25,.75));neck.add(a);
+    const L=R(.6,1.1)*(d.leafOnly?1.2:1)*ls;
+    mesh(new THREE.CylinderGeometry(.025*ls,.045*ls,L,6),mat(0xa9cc6c),a).position.y=L/2;
+    const b=mesh(new THREE.SphereGeometry(.3,10,8),leaf,a);b.scale.set(.6*ls,1.4*ls,.16);b.position.y=L+.2*ls;
+    if(d.snow){const sn=mesh(new THREE.SphereGeometry(.16,8,6),mat(0xffffff),a);sn.scale.set(1.1,.5,.9);sn.position.set(0,L+.42,.04)}
   }
+  if(d.mage){
+    /* ちょんまげ */
+    const hair=new THREE.MeshStandardMaterial({color:0x1a1410,roughness:.35});
+    const k=mesh(new THREE.SphereGeometry(.17,12,10),hair,neck);k.scale.set(1,.7,1);k.position.y=.12;
+    const top=mesh(new THREE.CylinderGeometry(.06,.08,.45,10),hair,neck);top.position.set(0,.25,.08);top.rotation.x=1.25;
+    mesh(new THREE.TorusGeometry(.08,.025,6,12),mat(0xffffff),neck).position.set(0,.22,-.02);
+  }
+  if(d.horns)for(const s of[-1,1]){const t=.95,rr=d.thick*profile(t),hn=mesh(new THREE.ConeGeometry(.13,.6,10),mat(0xffd84a),g);hn.position.set(bx(t)+s*(rr+.08),base+h*t+.18,.06);hn.rotation.z=s*-.75}
   if(d.flower){
     /* とう立ち：花茎の先に白〜薄紫の小花 */
     const stalk=mesh(new THREE.CylinderGeometry(.025,.035,1.5,6),mat(0x8fbf5a),neck);stalk.position.y=.75;
@@ -234,14 +290,17 @@ function build(d){
     const ink=new THREE.MeshBasicMaterial({color:d.skin===0x2c2622?0xf5efe0:0x2b1b10}), moods=ud.moods;
     const on=(grp,geo,x,y,rz,m)=>{const o=new THREE.Mesh(geo,m||ink);o.position.set(x,y,Math.sqrt(Math.max(0,fr*fr-x*x))+.025);o.rotation.z=rz||0;grp.add(o);return o};
     const e=Math.min(d.thick*.38,.26), line=new THREE.BoxGeometry(.17,.04,.03), dot=new THREE.SphereGeometry(.055,10,8);
+    const eyeArc=new THREE.TorusGeometry(.05,.016,6,12,Math.PI);
     for(const s of[-1,1]){
-      on(moods.normal,dot,s*e,0);
+      if(d.sleepy){const o=on(moods.normal,eyeArc,s*e,-.02);o.rotation.z=Math.PI}else on(moods.normal,dot,s*e,0);
       on(moods.hit,line,s*e,.045,s*.5);on(moods.hit,line,s*e,-.045,-s*.5);
       on(moods.down,line,s*e,0,.75);on(moods.down,line,s*e,0,-.75);
     }
     on(moods.normal,line,0,-.17);
     const shine=new THREE.MeshBasicMaterial({color:0xffffff}), hl=new THREE.SphereGeometry(.018,6,5);
-    for(const s of[-1,1]){const o=new THREE.Mesh(hl,shine);o.position.set(s*e+.018,.022,Math.sqrt(Math.max(0,fr*fr-e*e))+.075);moods.normal.add(o)}
+    if(!d.sleepy)for(const s of[-1,1]){const o=new THREE.Mesh(hl,shine);o.position.set(s*e+.018,.022,Math.sqrt(Math.max(0,fr*fr-e*e))+.075);moods.normal.add(o)}
+    if(d.glasses){const fm=new THREE.MeshBasicMaterial({color:0x222222}),ring=new THREE.TorusGeometry(.085,.014,6,20);for(const s of[-1,1])on(face,ring,s*e,0,0,fm).position.z+=.03;const br=on(face,new THREE.BoxGeometry(Math.max(.02,e*2-.17),.014,.01),0,.01,0,fm);br.position.z+=.03}
+    if(d.angry)for(const s of[-1,1])on(face,line,s*e,.1,s*.45);
     const blush=new THREE.MeshBasicMaterial({color:0xf4a3a3,transparent:true,opacity:.7}), bg=new THREE.SphereGeometry(.07,12,8);
     for(const s of[-1,1]){const x=s*Math.min(e*1.55,fr*.8),o=new THREE.Mesh(bg,blush);o.scale.set(1.3,.7,.25);o.position.set(x,-.11,Math.sqrt(Math.max(0,fr*fr-x*x))+.01);face.add(o)}
     if(d.mustache){const mm=new THREE.MeshBasicMaterial({color:0x3a2a1a}),mg=new THREE.SphereGeometry(.09,10,8);for(const s of[-1,1]){const o=on(face,mg,s*.08,-.1,s*-.35,mm);o.scale.set(1.2,.38,.3)}}
@@ -267,7 +326,7 @@ function thumb(d){
 }
 function dispose(o){o.traverse(x=>{if(x.geometry)x.geometry.dispose()})}
 function stats(d){
-  const wide=d.thick*(d.legs?1.25+.15*d.legs:1), m=.5+d.kg;
+  const wide=d.thick*(d.legs?1.25+.15*d.legs:1)*(d.wide||1), m=.5+d.kg;
   return[['パワー',(d.kg-.1)/2.2],['スピード',(Math.pow(m,-AGI)-.55)/.77],['踏ん張り',(clamp(.55+wide*1.5-d.len*.1,.45,2)-.45)/1.3]];
 }
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -383,7 +442,7 @@ function fighter(d,x,z){
   /* 外側：傾き・位置・つぶれ（世界軸）、内側：相手の方を向く */
   const body=build(d), o=new THREE.Group();o.add(body);o.userData=body.userData;scene.add(o);
   body.rotation.y=Math.atan2(-x,-z);
-  const wide=d.thick*(d.legs?1.25+.15*d.legs:1);
+  const wide=d.thick*(d.legs?1.25+.15*d.legs:1)*(d.wide||1);
   return{d,o,body,x,z,vx:0,vz:0,tx:0,tz:0,wx:0,wz:0,m:.5+d.kg,rad:d.thick+d.len*.09,
     stab:clamp(.55+wide*1.5-d.len*.1+(d.root||0),.45,2.2),cd:0,mood:0,fall:0,hop:0,hitT:-9,hitV:0,brace:0,braceCd:0,dodgeT:-9,st:1,lunge:0,lungeT:0,henkaT:0};
 }
@@ -432,9 +491,9 @@ function finish(win,out){
 /* 軽さの恩恵（重いほど一撃は重いが、軽いほど速く連続で動ける） */
 let SHRINK=30, BOUNCE=1.25, DRAIN=.3, PUSH=6, CLINCH=.035, MEXP=.5, TEXP=1.05;const AGI=.55, CD0=.4, CD1=.5;
 /* 体力：重いほど減りが速い。減ると押す力・踏ん張りが落ちる */
-const TIRE=f=>Math.pow(f.m/1.4,TEXP)*DRAIN, REGEN=.06;
+const TIRE=f=>Math.pow(f.m/1.4,TEXP)*DRAIN*({SR:.9,SSR:.8}[vOf(f.d).t]||1), REGEN=.06;
 /* 個性：のっぽは上からのしかかる、ひねくれはひねりが効く */
-const BONUS=f=>(1+Math.abs(f.d.bend)*.8+Math.max(0,f.d.len-2.2)*.35)/1.15*(f.d.gold?1.2:f.d.arms?1.2:f.d.rainbow?1.12:1);
+const BONUS=f=>(1+Math.abs(f.d.bend)*.8+Math.max(0,f.d.len-2.2)*.35)/1.15*(f.d.gold?1.2:f.d.arms?1.2:f.d.rainbow?1.12:1)*(f.d.atk||1)*({SR:1.08,SSR:1.15}[vOf(f.d).t]||1);
 /* 踏ん張り：短い間だけ倒れにくく・押されにくくなる */
 const STB=f=>f.stab*(f.brace>0?2:1)*(.35+.65*f.st);
 function brace(f){
@@ -526,7 +585,7 @@ function physics(dt){
     if(rel>0){
       /* クリティカル：勢いよくぶつかった瞬間、たまに会心の一撃になる。黄金・虹色は出やすい */
       let crit=null;
-      if(fresh&&rel>2.5){const luck=f=>f.d.gold||f.d.rainbow?.22:.08;const pm=Math.max(0,me.vx*nx+me.vz*nz),pf=Math.max(0,-(foe.vx*nx+foe.vz*nz)),atk=pm>=pf?me:foe;if(Math.random()<luck(atk))crit=atk}
+      if(fresh&&rel>2.5){const luck=f=>f.d.gold||f.d.rainbow?.22:f.d.luck||.08;const pm=Math.max(0,me.vx*nx+me.vz*nz),pf=Math.max(0,-(foe.vx*nx+foe.vz*nz)),atk=pm>=pf?me:foe;if(Math.random()<luck(atk))crit=atk}
       const j=BOUNCE*rel/(1/me.m+1/foe.m)*(crit?1.7:1);
       const atk=[me,foe].map(f=>Math.max(0,(f.vx*nx+f.vz*nz)*(f===me?1:-1)));
       me.vx-=j*nx/me.m;me.vz-=j*nz/me.m;foe.vx+=j*nx/foe.m;foe.vz+=j*nz/foe.m;
