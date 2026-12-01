@@ -11,7 +11,6 @@ canvas{display:block;touch-action:none}
 #top b{font-size:17px}#top span{margin-left:auto}@media(max-width:480px){#top b{display:none}}
 button{font:bold 16px sans-serif;border:0;border-radius:999px;padding:12px 20px;background:#fff;color:#3a2a18;box-shadow:0 3px 0 #0003;pointer-events:auto;touch-action:none}
 button.main{background:#e8742c;color:#fff}
-#faceBtn{font-size:13px;padding:8px 12px}
 #msg{position:fixed;top:56px;left:0;right:0;text-align:center;font-weight:bold;font-size:18px;pointer-events:none;padding:0 8px}
 #panel{position:fixed;left:10px;right:10px;bottom:12px;max-width:440px;margin:auto;text-align:center}
 #card{background:#fffdf6ee;border-radius:16px;padding:10px 14px;margin-bottom:10px;font-size:14px}
@@ -30,6 +29,7 @@ button.main{background:#e8742c;color:#fff}
 #kimarite.win b{background:#c58a12}
 @keyframes stamp{from{transform:scale(3) rotate(-12deg);opacity:0}to{transform:scale(1) rotate(-4deg);opacity:1}}
 .rare{display:inline-block;font-size:12px;font-weight:bold;padding:1px 8px;border-radius:999px;background:#3a2a18;color:#fff;margin-left:6px;vertical-align:2px}
+.rare.tb{background:#9a9184}.rare.tr{background:#3f8f3a}.rare.tsr{background:#7d3fa0}
 .rare.r2{background:linear-gradient(90deg,#c58a12,#f5d469,#c58a12);color:#3a2a18}
 .dex{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 10px}
 .dex div{background:#fff;border-radius:12px;padding:8px 4px;text-align:center;font-size:11px;box-shadow:0 2px 6px #0001}
@@ -64,7 +64,7 @@ button.main{background:#e8742c;color:#fff}
 </style>
 </head>
 <body>
-<div id="top"><b>野菜相撲 大根の陣</b><span><button id="camBtn" style="font-size:13px;padding:8px 12px">カメラ：追尾</button> <button id="sndBtn" style="font-size:13px;padding:8px 12px">音：あり</button> <button id="faceBtn">顔：あり</button></span></div>
+<div id="top"><b>野菜相撲 大根の陣</b><span><button id="camBtn" style="font-size:13px;padding:8px 12px">カメラ：追尾</button> <button id="sndBtn" style="font-size:13px;padding:8px 12px">音：あり</button></span></div>
 <div id="msg"></div>
 <div id="kimarite" hidden></div>
 <div id="menu" hidden></div>
@@ -111,40 +111,51 @@ function hashStr(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){
 function seeded(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const SH1=['練馬','三浦','青首','聖護院','白峰','雪見','霜月','冬晴','守口','亀戸','大蔵','辛味'];
 const SH2=['山','錦','海','富士','龍','嵐','丸','花','颯','鳳'];
-/* 名前の法則：文字の種類で大根の性格が決まる（乱数のゆらぎも少し入る） */
-function nameTraits(name){
-  const c=[...name], n=c.length, cnt=re=>c.filter(x=>re.test(x)).length;
-  const daku=[...name.normalize('NFD')].filter(x=>x==='\u3099'||x==='\u309A').length;
-  return{n,daku,kanji:cnt(/[\u4E00-\u9FFF々]/)/n,kata:cnt(/[\u30A1-\u30FA]/)/n,small:cnt(/[ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ]/),bar:cnt(/[ー〜~]/),
-    gold:/金|黄|ゴールド|きん|キン/.test(name),sakura:/桜|島|さくら|サクラ|丸|まる|マル/.test(name),fork:/二|ふた|フタ|股|双|W/i.test(name)};
-}
-function roll(name,key){
-  const k=key||name, rnd=k?seeded(hashStr('大根:'+k)):Math.random, r=(a,b)=>a+rnd()*(b-a);
-  const t=name?nameTraits(name):null;
-  const pg=t&&t.gold?1/5:1/50, ps=t&&t.sakura?1/4:1/25, pf=t&&t.fork?1/3:1/8;
-  const g=rnd(), kind=g<pg?'gold':g<pg+ps?'sakura':g<pg+ps+pf?'fork':'';
-  const d={kind,fork:kind==='fork',len:r(1.5,3.2),thick:r(.32,.7),bend:Math.pow(rnd(),2)*(rnd()<.5?-1:1),dense:r(.85,1.15),tint:rnd()};
-  if(t){
-    /* 文字数→背の高さ、伸ばし棒→さらに伸びる */
-    d.len=clamp(.6*(1.2+t.n*.33+t.bar*.35)+.4*d.len,1.5,3.2);
-    /* 濁点・漢字→太く重い、小さい文字→細く軽い */
-    d.thick=clamp(.4*d.thick+.6*(.42+t.daku*.07+t.kanji*.16-t.small*.07),.32,.7);
-    d.dense=clamp(d.dense+t.daku*.04+t.kanji*.08,.85,1.25);
-    /* カタカナ→ひねくれる、漢字→まっすぐ */
-    const sgn=d.bend<0?-1:1;d.bend=sgn*clamp(Math.abs(d.bend)*(1-t.kanji*.7)+t.kata*.55,0,1);
-  }
-  if(kind==='sakura'){d.len=r(1.35,1.7);d.thick=r(.78,.98);d.bend*=.3}
-  if(kind==='gold')d.dense=r(1.25,1.4);
-  d.kg=d.len*d.thick*d.thick*1.5*d.dense*(d.fork?1.12:1)*(kind==='sakura'?.8:1);
+/* ---- 品種：出現の重み・レア度・形と色 ---- */
+const TIER={B:['ざんねん','tb'],N:['',''],R:['レア','tr'],SR:['超レア','tsr'],SSR:['激レア','r2']};
+const VARIETIES=[
+  {id:'aokubi',n:'青首大根',t:'N',w:300,g:()=>{}},
+  {id:'nerima',n:'練馬大根',t:'N',w:90,g:(d,r)=>{d.len=r(2.6,3.2);d.thick=r(.32,.44);d.shape='taper';d.neck=.2}},
+  {id:'miura',n:'三浦大根',t:'N',w:80,g:(d,r)=>{d.len=r(2,2.6);d.thick=r(.56,.7);d.shape='bulge';d.neck=.2}},
+  {id:'mini',n:'ミニ大根',t:'N',w:70,g:(d,r)=>{d.len=r(1.15,1.5);d.thick=r(.28,.38)}},
+  {id:'magari',n:'ひねくれ大根',t:'N',w:70,g:(d,r,rnd)=>{d.bend=(rnd()<.5?-1:1)*r(.7,1)}},
+  {id:'chigire',n:'ちぎれ大根',t:'B',w:60,g:d=>{d.broken=true;d.len*=.5}},
+  {id:'happa',n:'葉っぱだけ',t:'B',w:30,g:d=>{d.leafOnly=true;d.len=.3;d.thick=.15}},
+  {id:'shogoin',n:'聖護院大根',t:'R',w:50,g:(d,r)=>{d.len=r(1.25,1.5);d.thick=r(.62,.78);d.shape='round';d.bend*=.2}},
+  {id:'beni',n:'紅大根',t:'R',w:40,g:d=>{d.skin=0xd8364a;d.neck=.25}},
+  {id:'murasaki',n:'紫大根',t:'R',w:35,g:d=>{d.skin=0x7d3fa0;d.neck=.2}},
+  {id:'futamata',n:'二股大根',t:'R',w:40,g:d=>{d.legs=2}},
+  {id:'mojya',n:'もじゃもじゃ大根',t:'R',w:30,g:d=>{d.roots=45}},
+  {id:'nejire',n:'ねじれ大根',t:'R',w:30,g:(d,r)=>{d.twist=r(.1,.17)}},
+  {id:'kuro',n:'黒大根',t:'SR',w:15,g:(d,r)=>{d.skin=0x2c2622;d.dense=r(1.15,1.3);d.neck=0}},
+  {id:'moriguchi',n:'守口大根',t:'SR',w:15,g:(d,r)=>{d.len=r(3.6,4.3);d.thick=r(.24,.32);d.shape='taper';d.neck=.15;d.root=.6}},
+  {id:'sakurajima',n:'桜島大根',t:'SR',w:12,g:(d,r)=>{d.len=r(1.4,1.75);d.thick=r(.82,1);d.shape='round';d.bend*=.2}},
+  {id:'hana',n:'花咲き大根',t:'SR',w:12,g:d=>{d.flower=true}},
+  {id:'ojisan',n:'おじさん大根',t:'SR',w:10,g:d=>{d.mustache=true}},
+  {id:'radish',n:'ラディッシュ',t:'SR',w:15,g:(d,r)=>{d.len=r(.95,1.2);d.thick=r(.46,.56);d.shape='round';d.skin=0xd62c4a;d.tip=0xfff6ee;d.neck=0}},
+  {id:'mitsumata',n:'三股大根',t:'SSR',w:5,g:d=>{d.legs=3}},
+  {id:'ougon',n:'黄金大根',t:'SSR',w:5,g:(d,r)=>{d.gold=true;d.dense=r(1.25,1.4)}},
+  {id:'ningen',n:'大根人間',t:'SSR',w:3,g:d=>{d.legs=2;d.arms=true}},
+  {id:'niji',n:'虹色大根',t:'SSR',w:2,g:d=>{d.rainbow=true}}];
+const VBY=Object.fromEntries(VARIETIES.map(v=>[v.id,v])), VW=VARIETIES.reduce((a,v)=>a+v.w,0);
+const vOf=d=>VBY[d.v]||VBY.aokubi;
+/* key を渡すとその文字列で毎回同じ大根になる（今日の横綱用） */
+function roll(key,noJunk){
+  const rnd=key?seeded(hashStr('大根:'+key)):Math.random, r=(a,b)=>a+rnd()*(b-a);
+  let v;do{let x=rnd()*VW;v=VARIETIES.find(q=>(x-=q.w)<0)||VARIETIES[0]}while(noJunk&&v.id==='happa');
+  const d={v:v.id,len:r(1.5,3.2),thick:r(.32,.7),bend:Math.pow(rnd(),2)*(rnd()<.5?-1:1),dense:r(.85,1.15),tint:rnd(),legs:0,neck:.85,shape:'base'};
+  v.g(d,r,rnd);
+  d.fork=d.legs>=2;
+  d.kg=d.len*d.thick*d.thick*1.5*d.dense*(d.legs?1+.06*d.legs:1)*(d.shape==='round'?.8:1);
   d.seed=rnd()*1e9|0;
-  d.name=name||SH1[rnd()*SH1.length|0]+SH2[rnd()*SH2.length|0];
+  d.name=SH1[rnd()*SH1.length|0]+SH2[rnd()*SH2.length|0];
   return d;
 }
 function tube(h,rad,off,m,parent,col){
   const g=new THREE.CylinderGeometry(1,1,h,28,30,false), p=g.attributes.position, cs=col&&new Float32Array(p.count*3), c=new THREE.Color();
   for(let i=0;i<p.count;i++){
-    const t=clamp(p.getY(i)/h+.5,0,1), r=rad(t), o=off(t);
-    p.setXYZ(i,p.getX(i)*r+o[0],t*h+o[1],p.getZ(i)*r+o[2]);
+    const t=clamp(p.getY(i)/h+.5,0,1), x=p.getX(i), z=p.getZ(i), r=rad(t,Math.atan2(z,x)), o=off(t);
+    p.setXYZ(i,x*r+o[0],t*h+o[1],z*r+o[2]);
     if(cs){col(t,c);cs.set([c.r,c.g,c.b],i*3)}
   }
   if(cs)g.setAttribute('color',new THREE.BufferAttribute(cs,3));
@@ -152,54 +163,89 @@ function tube(h,rad,off,m,parent,col){
 }
 const baseProfile=t=> t<.18? .22+.7*Math.sin(t/.18*Math.PI/2) : t<.9? .92+.08*Math.sin((t-.18)/.72*Math.PI) : .92*Math.sqrt(Math.max(.04,1-Math.pow((t-.9)/.1,2)));
 const roundProfile=t=>.2+.8*Math.pow(Math.sin(Math.PI*clamp(t*.96+.02,0,1)),.55);
+const taperProfile=t=>t<.88?.12+.86*Math.pow(t/.88,.75):.98*Math.sqrt(Math.max(.04,1-Math.pow((t-.88)/.12,2)));
+const bulgeProfile=t=>baseProfile(t)*(1+.32*Math.exp(-Math.pow((t-.3)/.2,2)))/1.12;
+const PROFILES={base:baseProfile,round:roundProfile,taper:taperProfile,bulge:bulgeProfile};
 function build(d){
-  const br=seeded(d.seed||1), R=(a,b)=>a+br()*(b-a), profile=d.kind==='sakura'?roundProfile:baseProfile;
+  const br=seeded(d.seed||1), R=(a,b)=>a+br()*(b-a), p0=PROFILES[d.shape]||baseProfile, profile=d.broken?t=>p0(.45+.55*t):p0;
   const g=new THREE.Group(), white=new THREE.Color(0xfffaf0).lerp(new THREE.Color(0xf3ead0),d.tint);
-  const gold=d.kind==='gold', skin=gold?new THREE.MeshStandardMaterial({color:0xffd24a,roughness:.3,metalness:.2,emissive:0x8a5a00}):new THREE.MeshStandardMaterial({color:0xffffff,roughness:.6,vertexColors:true});
-  /* 青首：上の方だけ薄い緑になる */
-  const neckG=new THREE.Color(0xc9e29a), top=d.kind==='sakura'?.8:.62, paint=(t,c)=>c.copy(white).lerp(neckG,clamp((t-top)/(1-top),0,1)**1.3*.85);
+  const gold=!!d.gold, skinC=d.skin!=null?new THREE.Color(d.skin):white;
+  const skin=gold?new THREE.MeshStandardMaterial({color:0xffd24a,roughness:.3,metalness:.2,emissive:0x8a5a00}):new THREE.MeshStandardMaterial({color:0xffffff,roughness:d.skin===0x2c2622?.45:.6,vertexColors:true});
+  /* 色：上の方は薄い緑（青首）、ラディッシュは先だけ白、虹色は下から上へ色が変わる */
+  const neckG=new THREE.Color(0xc9e29a), top=d.shape==='round'?.8:.62;
+  const paint=(t,c)=>{
+    if(d.rainbow)return c.setHSL((t*.85+d.tint*.1)%1,.75,.62);
+    c.copy(skinC);if(d.tip!=null)c.lerp(new THREE.Color(d.tip),clamp((.3-t)/.3,0,1));
+    return c.lerp(neckG,clamp((t-top)/(1-top),0,1)**1.3*d.neck);
+  };
+  const ud={face:new THREE.Group(),moods:{normal:new THREE.Group(),hit:new THREE.Group(),down:new THREE.Group()}};
   const bx=t=>d.bend*.8*(Math.sin(t*Math.PI)-.3*(1-t));
-  const base=d.fork?d.len*.34:0, h=d.len-base;
-  tube(h,t=>d.thick*(d.fork?(t<.1?.8+2*t:t>.9?profile(t):.96):profile(t)),t=>[bx(t),base,0],skin,g,gold?null:(t,c)=>paint((base+t*h)/d.len,c));
-  if(d.fork)for(const s of[-1,1])
-    tube(base+.2,t=>d.thick*(.2+.3*t),t=>[bx(0)+s*d.thick*(.8-.5*t),0,0],skin,g,gold?null:(t,c)=>c.copy(white));
-  /* ひげ根 */
-  const rootM=mat(gold?0xe0b030:0xe8dcc0);
-  for(let i=0;i<5;i++){
-    const t=R(.1,.5), y=base+h*t, ang=R(0,Math.PI*2), rr=d.thick*profile(t)*(d.fork?.96:1), L=R(.12,.24);
-    const rt=mesh(new THREE.CylinderGeometry(.008,.014,L,4),rootM,g);
-    rt.position.set(bx(t)+Math.cos(ang)*(rr+L*.4),y,Math.sin(ang)*(rr+L*.4));rt.rotation.set(Math.sin(ang)*1.2,0,-Math.cos(ang)*1.2-.3);
+  const base=d.legs?d.len*.34:0, h=d.len-base, legs=d.legs;
+  const neck=new THREE.Group();neck.position.set(d.leafOnly?0:bx(1),d.leafOnly?d.len:d.len-.04,0);g.add(neck);
+  if(d.leafOnly){
+    /* 葉っぱだけ：ちぎれた根元が少し残る */
+    mesh(new THREE.CylinderGeometry(.13,.09,.3,12),mat(white),g).position.y=d.len-.15;
+  }else{
+    const twist=d.twist||0, rad=(t,a)=>d.thick*(legs?(t<.1?.8+2*t:t>.9?profile(t):.96):profile(t))*(twist?1+twist*Math.sin(3*a+t*16):1);
+    tube(h,rad,t=>[bx(t),base,0],skin,g,gold?null:(t,c)=>paint((base+t*h)/d.len,c));
+    if(legs)for(let k=0;k<legs;k++){
+      const a=legs===2?k*Math.PI:Math.PI/2+k*Math.PI*2/3;
+      tube(base+.2,t=>d.thick*(.2+.3*t),t=>[bx(0)+Math.cos(a)*d.thick*(.8-.5*t),0,Math.sin(a)*d.thick*(.8-.5*t)],skin,g,gold?null:(t,c)=>paint(0,c));
+    }
+    if(d.arms)for(const s of[-1,1]){
+      const arm=mesh(new THREE.CylinderGeometry(.05,.075,.75,10),gold?skin:mat(paint(.5,new THREE.Color())),g);
+      arm.position.set(bx(.55)+s*(d.thick*.95+.25),base+h*.55,0);arm.rotation.z=s*-1.05;
+    }
+    /* ひげ根 */
+    const rootM=mat(gold?0xe0b030:d.skin!=null?new THREE.Color(d.skin).lerp(white,.5):0xe8dcc0), nr=d.roots||5;
+    for(let i=0;i<nr;i++){
+      const t=R(.08,nr>10?.8:.5), y=base+h*t, ang=R(0,Math.PI*2), rr=d.thick*profile(t)*(legs?.96:1), L=R(.12,nr>10?.4:.24);
+      const rt=mesh(new THREE.CylinderGeometry(.008,.014,L,4),rootM,g);
+      rt.position.set(bx(t)+Math.cos(ang)*(rr+L*.4),y,Math.sin(ang)*(rr+L*.4));rt.rotation.set(Math.sin(ang)*1.2,0,-Math.cos(ang)*1.2-.3);
+    }
+    if(d.broken){
+      /* ちぎれた断面：白い繊維がのぞく */
+      const cut=mesh(new THREE.CylinderGeometry(d.thick*profile(0)*.98,d.thick*profile(0)*.98,.02,24),mat(0xfffdf5),g);cut.position.set(bx(0),.005,0);
+      for(let i=0;i<6;i++){const f=mesh(new THREE.ConeGeometry(.04,R(.08,.16),5),mat(0xfffdf5),g);const a=R(0,6.3),rr=R(0,d.thick*.6);f.position.set(bx(0)+Math.cos(a)*rr,-.04,Math.sin(a)*rr);f.rotation.x=Math.PI}
+    }
   }
-  const neck=new THREE.Group();neck.position.set(bx(1),d.len-.04,0);g.add(neck);
-  mesh(new THREE.CylinderGeometry(d.thick*.35,d.thick*.5,.14,16),mat(0xc3dc8a),neck);
-  const leaf=mat(new THREE.Color().setHSL(.27+d.tint*.05,.55,.35));
-  for(let i=0;i<7;i++){
-    const a=new THREE.Group();a.rotation.set(0,i/7*Math.PI*2,R(.25,.75));neck.add(a);
-    const L=R(.6,1.1);
+  mesh(new THREE.CylinderGeometry(Math.max(.08,d.thick*.35),Math.max(.1,d.thick*.5),.14,16),mat(0xc3dc8a),neck);
+  const leaf=mat(new THREE.Color().setHSL(.27+d.tint*.05,.55,.35)), nl=d.leafOnly?9:7;
+  for(let i=0;i<nl;i++){
+    const a=new THREE.Group();a.rotation.set(0,i/nl*Math.PI*2,R(.25,.75));neck.add(a);
+    const L=R(.6,1.1)*(d.leafOnly?1.2:1);
     mesh(new THREE.CylinderGeometry(.025,.045,L,6),mat(0xa9cc6c),a).position.y=L/2;
     const b=mesh(new THREE.SphereGeometry(.3,10,8),leaf,a);b.scale.set(.6,1.4,.16);b.position.y=L+.2;
   }
-  /* 顔 */
-  const face=new THREE.Group(), ft=d.kind==='sakura'?.6:.68, fy=base+h*ft, fr=d.thick*(d.fork?.96:profile(ft))*(d.kind==='sakura'?.98:1);
-  face.position.set(bx(ft),fy,0);g.add(face);
-  const ink=new THREE.MeshBasicMaterial({color:0x2b1b10});
-  const moods={normal:new THREE.Group(),hit:new THREE.Group(),down:new THREE.Group()};
-  const on=(grp,geo,x,y,rz)=>{const o=new THREE.Mesh(geo,ink);o.position.set(x,y,Math.sqrt(Math.max(0,fr*fr-x*x))+.025);o.rotation.z=rz||0;grp.add(o)};
-  const e=d.thick*.38, line=new THREE.BoxGeometry(.17,.04,.03), dot=new THREE.SphereGeometry(.055,10,8);
-  for(const s of[-1,1]){
-    on(moods.normal,dot,s*e,0);
-    on(moods.hit,line,s*e,.045,s*.5);on(moods.hit,line,s*e,-.045,-s*.5);
-    on(moods.down,line,s*e,0,.75);on(moods.down,line,s*e,0,-.75);
+  if(d.flower){
+    /* とう立ち：花茎の先に白〜薄紫の小花 */
+    const stalk=mesh(new THREE.CylinderGeometry(.025,.035,1.5,6),mat(0x8fbf5a),neck);stalk.position.y=.75;
+    const petal=[mat(0xffffff),mat(0xe6d2f2)];
+    for(let i=0;i<14;i++){const f=mesh(new THREE.SphereGeometry(R(.06,.09),8,6),petal[i%2],neck);f.position.set(R(-.25,.25),1.45+R(0,.4),R(-.25,.25))}
   }
-  on(moods.normal,line,0,-.17);
-  const shine=new THREE.MeshBasicMaterial({color:0xffffff}), hl=new THREE.SphereGeometry(.018,6,5);
-  for(const s of[-1,1]){const o=new THREE.Mesh(hl,shine);o.position.set(s*e+.018,.022,Math.sqrt(Math.max(0,fr*fr-e*e))+.075);moods.normal.add(o)}
-  const blush=new THREE.MeshBasicMaterial({color:0xf4a3a3,transparent:true,opacity:.7}), bg=new THREE.SphereGeometry(.07,12,8);
-  for(const s of[-1,1]){const x=s*Math.min(e*1.55,fr*.8),o=new THREE.Mesh(bg,blush);o.scale.set(1.3,.7,.25);o.position.set(x,-.11,Math.sqrt(Math.max(0,fr*fr-x*x))+.01);face.add(o)}
-  on(moods.hit,new THREE.SphereGeometry(.07,10,8),0,-.19);
-  on(moods.down,line,0,-.19);
-  Object.values(moods).forEach(m=>face.add(m));
-  g.userData={face,moods};setMood(g,'normal');face.visible=faceOn;
+  if(!d.leafOnly){
+    /* 顔 */
+    const face=ud.face, shape=d.shape, ft=d.broken?.5:shape==='round'?.6:.68, fy=base+h*ft, fr=d.thick*(legs?.96:profile(ft))*(d.twist?1+d.twist:1);
+    face.position.set(bx(ft),fy,0);g.add(face);
+    const ink=new THREE.MeshBasicMaterial({color:d.skin===0x2c2622?0xf5efe0:0x2b1b10}), moods=ud.moods;
+    const on=(grp,geo,x,y,rz,m)=>{const o=new THREE.Mesh(geo,m||ink);o.position.set(x,y,Math.sqrt(Math.max(0,fr*fr-x*x))+.025);o.rotation.z=rz||0;grp.add(o);return o};
+    const e=Math.min(d.thick*.38,.26), line=new THREE.BoxGeometry(.17,.04,.03), dot=new THREE.SphereGeometry(.055,10,8);
+    for(const s of[-1,1]){
+      on(moods.normal,dot,s*e,0);
+      on(moods.hit,line,s*e,.045,s*.5);on(moods.hit,line,s*e,-.045,-s*.5);
+      on(moods.down,line,s*e,0,.75);on(moods.down,line,s*e,0,-.75);
+    }
+    on(moods.normal,line,0,-.17);
+    const shine=new THREE.MeshBasicMaterial({color:0xffffff}), hl=new THREE.SphereGeometry(.018,6,5);
+    for(const s of[-1,1]){const o=new THREE.Mesh(hl,shine);o.position.set(s*e+.018,.022,Math.sqrt(Math.max(0,fr*fr-e*e))+.075);moods.normal.add(o)}
+    const blush=new THREE.MeshBasicMaterial({color:0xf4a3a3,transparent:true,opacity:.7}), bg=new THREE.SphereGeometry(.07,12,8);
+    for(const s of[-1,1]){const x=s*Math.min(e*1.55,fr*.8),o=new THREE.Mesh(bg,blush);o.scale.set(1.3,.7,.25);o.position.set(x,-.11,Math.sqrt(Math.max(0,fr*fr-x*x))+.01);face.add(o)}
+    if(d.mustache){const mm=new THREE.MeshBasicMaterial({color:0x3a2a1a}),mg=new THREE.SphereGeometry(.09,10,8);for(const s of[-1,1]){const o=on(face,mg,s*.08,-.1,s*-.35,mm);o.scale.set(1.2,.38,.3)}}
+    on(moods.hit,new THREE.SphereGeometry(.07,10,8),0,-.19);
+    on(moods.down,line,0,-.19);
+    Object.values(moods).forEach(m=>face.add(m));
+  }
+  g.userData=ud;setMood(g,'normal');
   return g;
 }
 function setMood(g,k){for(const[n,m]of Object.entries(g.userData.moods))m.visible=n===k}
@@ -217,16 +263,15 @@ function thumb(d){
 }
 function dispose(o){o.traverse(x=>{if(x.geometry)x.geometry.dispose()})}
 function stats(d){
-  const wide=d.thick*(d.fork?1.55:1), m=.5+d.kg;
+  const wide=d.thick*(d.legs?1.25+.15*d.legs:1), m=.5+d.kg;
   return[['パワー',(d.kg-.1)/2.2],['スピード',(Math.pow(m,-AGI)-.55)/.77],['踏ん張り',(clamp(.55+wide*1.5-d.len*.1,.45,2)-.45)/1.3]];
 }
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const store={get(k,v){try{const x=localStorage.getItem('yasai.'+k);return x==null?v:JSON.parse(x)}catch(e){return v}},set(k,v){try{localStorage.setItem('yasai.'+k,JSON.stringify(v))}catch(e){}}};
-const DEX=[['ふつうの大根','出やすい'],['ひょろ大根','細い'],['のっぽ大根','長い'],['どっしり大根','太い'],['ひねくれ大根','よく曲がる'],['二股の大根','1/8'],['桜島大根','1/25'],['黄金大根','1/50']];
-function rarity(d){return d.kind==='gold'?'<span class="rare r2">激レア</span>':d.kind?'<span class="rare">レア</span>':''}
+function rarity(d){const[t,c]=TIER[vOf(d).t];return t?`<span class="rare ${c}">${t}</span>`:''}
 function addDex(d){
-  const dex=store.get('dex',{}), t=title(d), e=dex[t]||{n:0};
-  e.n++;if(!e.d||d.kg>e.d.kg)e.d=d;dex[t]=e;store.set('dex',dex);return e.n===1;
+  const dex=store.get('dex2',{}), t=vOf(d).id, e=dex[t]||{n:0};
+  e.n++;if(!e.d||d.kg>e.d.kg)e.d=d;dex[t]=e;store.set('dex2',dex);return e.n===1;
 }
 const thumbCache=new Map();
 function thumbOf(d){const k=JSON.stringify(d);if(!thumbCache.has(k))thumbCache.set(k,thumb(d));return thumbCache.get(k)}
@@ -236,7 +281,7 @@ function pcard(d,cls,who,tools){
 const today=()=>{const t=new Date();return`${t.getFullYear()}-${t.getMonth()+1}-${t.getDate()}`};
 function dailyRival(){
   /* 日付で決まる「今日の横綱」：全員が同じ相手と戦う */
-  let d;for(let i=0;i<60;i++){d=roll(null,'daily:'+today()+':'+i);if(d.kg>1.1)break}
+  let d;for(let i=0;i<60;i++){d=roll('daily:'+today()+':'+i,true);if(d.kg>1.1)break}
   d.name='横綱 '+d.name;return d;
 }
 /* ---- 抜ける回数（1日5回、広告で＋3回） ----
@@ -262,57 +307,45 @@ function watchAd(done){
   const iv=setInterval(()=>{t--;const e=share$.querySelector('#adT');if(e)e.textContent=t;if(t<=0){clearInterval(iv);done()}},1000);
   share$.querySelector('#adX').onclick=()=>{clearInterval(iv);share$.hidden=true};
 }
-/* 名前入力（prompt()は埋め込み先で使えないことがあるので画面内のフォームで） */
-function askName(text,cb){
-  share$.innerHTML=`<form class="wrap" id="nameForm"><p style="font-size:15px;font-weight:bold">${esc(text)}</p><input id="nameIn" maxlength="12" autocomplete="off" placeholder="例：たかし" style="font:bold 20px sans-serif;width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:2px solid #d9cfbb;margin:6px 0 12px"><div class="sbtns"><button class="main" type="submit">生やす</button><button type="button" id="closeShare">やめる</button></div></form>`;
-  share$.hidden=false;const inp=share$.querySelector('#nameIn');setTimeout(()=>inp.focus(),50);
-  share$.querySelector('#closeShare').onclick=()=>share$.hidden=true;
-  share$.querySelector('#nameForm').onsubmit=e=>{e.preventDefault();const n=inp.value.trim().slice(0,12);if(n){share$.hidden=true;cb(n)}};
-}
 function menu(view){
   clear();state='menu';soil.visible=false;showStage(true);msg('');buttons([]);$('#card').hidden=true;$('#meter').hidden=true;
-  if(!rival)rival=roll();
+  if(!rival)rival=roll(null,true);
   const m=$('#menu');m.hidden=false;const y=m.scrollTop, again=v=>{menu(v);m.scrollTop=y};
   if(view==='dex'){
-    const dex=store.get('dex',{}), have=DEX.filter(([t])=>dex[t]).length;
-    m.innerHTML=`<div class="wrap"><div class="head"><b>野菜図鑑 ${have}/${DEX.length}</b><button data-a="back">もどる</button></div><div class="dex">`
-     +DEX.map(([t,h])=>dex[t]?`<div><img src="${thumbOf(dex[t].d)}" style="width:100%;height:70px;object-fit:contain" alt="">${t}<br>${dex[t].n}本・最重${dex[t].d.kg.toFixed(2)}kg</div>`:`<div class="no"><em>？</em>？？？<br>${h}</div>`).join('')
-     +`</div><p class="spec">名前を入れて生やした大根も図鑑に載ります。</p><section class="pc"><div class="who"><span>名前のうわさ</span></div><p class="spec" style="text-align:left;font-size:13px;line-height:1.8">・名前が長いと、背が伸びるらしい<br>・濁点（゛）が多いと、力持ちになるらしい<br>・カタカナの名前は、ひねくれるらしい<br>・ある漢字を入れると、光りやすいらしい…<br>・ほかにも、まだ見つかっていない法則があるらしい</p></section></div>`;
+    const dex=store.get('dex2',{}), have=VARIETIES.filter(v=>dex[v.id]).length;
+    m.innerHTML=`<div class="wrap"><div class="head"><b>野菜図鑑 ${have}/${VARIETIES.length}</b><button data-a="back">もどる</button></div><div class="dex">`
+     +VARIETIES.map(v=>{const e=dex[v.id],tg=TIER[v.t];return e?`<div><img src="${thumbOf(e.d)}" style="width:100%;height:70px;object-fit:contain" alt="">${v.n}<br>${e.n}本${e.d.leafOnly?'':'・最重'+e.d.kg.toFixed(2)+'kg'}</div>`:`<div class="no"><em>？</em>？？？${tg[0]?`<br><span class="rare ${tg[1]}" style="margin:0">${tg[0]}</span>`:''}</div>`}).join('')
+     +`</div></div>`;
     m.querySelector('[data-a=back]').onclick=()=>menu();return;
   }
   const dw=store.get('daily',{})[today()];
-  m.innerHTML=`<div class="wrap"><div class="head"><b>野菜相撲 大根の陣</b><button id="faceBtn2" style="font-size:13px;padding:8px 12px">顔：${faceOn?'あり':'なし'}</button></div>`
+  m.innerHTML=`<div class="wrap"><div class="head"><b>野菜相撲 大根の陣</b></div>`
    +`<button class="daily" data-a="daily">📅 今日の横綱に挑む ${dw?'✅ 勝利済み':''}<small>全員が同じ相手。今日勝てるのは何人？（土俵・CPU「強」で固定）</small></button>`
-   +pcard(mine,'','自分',`<button data-a="field">🌱 畑で抜く</button><button data-a="name">✏️ 名前で生やす</button>`)+`<p class="spec" style="margin-top:-6px">今日あと <b>${Math.max(0,pullsLeft())}</b> 回抜けます（畑・名前 共通）</p>`
-   +pcard(rival,'foe','相手','<button data-a="reroll">🎲</button><button data-a="rname">✏️</button><div class="seg">'+['弱','普','強'].map((t,i)=>`<button data-l="${i}" aria-pressed="${i===level}" class="${i===level?'sel':''}">${t}</button>`).join('')+'</div>')
+   +pcard(mine,'','自分',`<button data-a="field">🌱 畑で抜く（今日あと${Math.max(0,pullsLeft())}回）</button>`)
+   +pcard(rival,'foe','相手','<button data-a="reroll">🎲 相手を変える</button><div class="seg">'+['弱','普','強'].map((t,i)=>`<button data-l="${i}" aria-pressed="${i===level}" class="${i===level?'sel':''}">${t}</button>`).join('')+'</div>')
    +'<div class="stages">'+STAGES.map((t,i)=>`<button data-s="${i}" aria-pressed="${i===stage}" class="${i===stage?'sel':''}">${t.name}<small>${t.note}</small></button>`).join('')+'</div>'
-   +`<div class="stages"><button data-auto="1" class="${autoOn?'sel':''}" aria-pressed="${autoOn}">オート<small>見守って応援</small></button><button data-auto="0" class="${autoOn?'':'sel'}" aria-pressed="${!autoOn}">手動<small>引いて突撃・タップで踏ん張り</small></button></div>`
-   +`<div class="modes"><button data-a="streak" style="background:#3f8f3a">連勝チャレンジ<small>自己ベスト ${best}連勝・3勝ごとに相手が強くなる</small></button><button data-a="vs" style="background:#d9582b">VS CPU<small>この相手と1番勝負</small></button><button data-a="dex" style="background:#7a5030">野菜図鑑<small>${DEX.filter(([t])=>store.get('dex',{})[t]).length}/${DEX.length} 種</small></button><button data-a="share" style="background:#3a7bd5">📸 大根を自慢<small>画像つきでシェア</small></button></div></div>`;
-  m.querySelector('#faceBtn2').onclick=()=>{toggleFace();again()};
+   +`<div class="modes"><button data-a="streak" style="background:#3f8f3a">連勝チャレンジ<small>自己ベスト ${best}連勝・3勝ごとに相手が強くなる</small></button><button data-a="vs" style="background:#d9582b">VS CPU<small>この相手と1番勝負</small></button><button data-a="dex" style="background:#7a5030">野菜図鑑<small>${VARIETIES.filter(v=>store.get('dex2',{})[v.id]).length}/${VARIETIES.length} 種</small></button><button data-a="share" style="background:#3a7bd5">📸 大根を自慢<small>画像つきでシェア</small></button></div></div>`;
   m.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{level=+b.dataset.l;again()});
-  m.querySelectorAll('[data-auto]').forEach(b=>b.onclick=()=>{autoOn=b.dataset.auto==='1';store.set('auto',autoOn);again()});
   m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{stage=+b.dataset.s;again()});
   m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
     const a=b.dataset.a;
     if(a==='field')tryPull(()=>field());
-    else if(a==='name')askName('名前を入れると、その名前だけの大根が生えます（同じ名前なら毎回同じ・1回分使います）',n=>tryPull(()=>field(roll(n))));
-    else if(a==='rname')askName('相手の名前（友だちの名前でどうぞ）',n=>{rival=roll(n);addDex(rival);again()});
-    else if(a==='reroll'){rival=roll();again()}
+    else if(a==='reroll'){rival=roll(null,true);again()}
     else if(a==='dex')menu('dex');
     else if(a==='share')shareVeg(mine);
     else if(a==='daily'){mode='daily';wins=0;stage=0;rival=dailyRival();battle()}
-    else{mode=a;wins=0;if(a==='streak')rival=roll();battle()}
+    else{mode=a;wins=0;if(a==='streak')rival=roll(null,true);battle()}
   });
 }
 
 /* ---- 状態 ---- */
-let dodges=0, autoOn=store.get('auto',true), manualT=-9, simMode=false, simLv=1, intro='', faceOn=true, state='field', me=null, foe=null, mine=null, pull=0, holding=false, popT=0, wins=0, drag=null, shake=0, stop=0, clock=0, buried=null, dirt=[], rival=null, level=1, mode='vs', best=store.get('best',0), slow=0, lastResult=null, soundOn=store.get('sound',true);
+let dodges=0, tachi=false, tachiT=0, msgT=0, simLv=1, intro='', state='field', me=null, foe=null, mine=null, pull=0, holding=false, popT=0, wins=0, drag=null, shake=0, stop=0, clock=0, buried=null, dirt=[], rival=null, level=1, mode='vs', best=store.get('best',0), slow=0, lastResult=null, soundOn=store.get('sound',true);
 const msg=t=>$('#msg').textContent=t;
 function buttons(list){const b=$('#btns');b.innerHTML='';for(const[t,f,c]of list){const x=document.createElement('button');x.textContent=t;x.className=c||'';x.onclick=f;b.appendChild(x)}return b}
 function clear(){$('#menu').hidden=true;$('#hp').hidden=true;$('#kimarite').hidden=true;slow=0;for(const f of[me,foe])if(f)scene.remove(f.o);me=foe=null;if(buried){scene.remove(buried);buried=null}dirt.forEach(p=>scene.remove(p.m));dirt=[];arrow.visible=false;drag=null}
-function field(preset){
-  clear();state='field';pull=0;holding=false;mine=preset||roll();soil.visible=true;showStage(false);$('#card').hidden=true;$('#meter').hidden=false;
-  buried=build(mine);scene.add(buried);msg(preset?`「${mine.name}」の大根を抜こう`:'下のボタンを長押しして抜こう');
+function field(){
+  clear();state='field';pull=0;holding=false;mine=roll();soil.visible=true;showStage(false);$('#card').hidden=true;$('#meter').hidden=false;
+  buried=build(mine);scene.add(buried);msg('下のボタンを長押しして抜こう');
   const b=buttons([['長押しで抜く',null,'main']]).firstChild;
   b.onpointerdown=ev=>{holding=true;b.setPointerCapture(ev.pointerId)};
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>holding=false;
@@ -320,27 +353,25 @@ function field(preset){
   b.oncontextmenu=ev=>ev.preventDefault();
 }
 function title(d){
-  if(d.kind==='gold')return'黄金大根';
-  if(d.kind==='sakura')return'桜島大根';
-  if(d.fork)return'二股の大根';
-  if(Math.abs(d.bend)>.6)return'ひねくれ大根';
-  if(d.thick>.6)return'どっしり大根';
-  if(d.len>2.8)return'のっぽ大根';
-  if(d.thick<.4)return'ひょろ大根';
-  return'ふつうの大根';
+  const v=vOf(d);if(d.leafOnly||d.broken||v.id==='mini'||v.id==='radish')return v.n;
+  return(d.kg>1.9?'ジャンボ':d.kg<.3?'ちび':'')+v.n;
 }
 function card(isNew){
   const d=mine, row=(n,v,a,b,t)=>`<div class="row"><span>${n}</span><div class="bar"><i style="width:${clamp((v-a)/(b-a),.04,1)*100}%"></i></div><span>${t}</span></div>`;
   $('#card').innerHTML=`<h2>「${esc(d.name)}」${title(d)}${rarity(d)}${isNew?'<span class="rare" style="background:#d9582b">図鑑NEW</span>':''}</h2>`+row('重さ',d.kg,.1,2.5,d.kg.toFixed(2)+'kg')+row('長さ',d.len,1.3,3.2,(d.len*15).toFixed(0)+'cm')+row('太さ',d.thick,.32,1,(d.thick*14).toFixed(1)+'cm')+row('曲がり',Math.abs(d.bend),0,1,Math.round(Math.abs(d.bend)*100)+'%');
   $('#card').hidden=false;$('#meter').hidden=true;
 }
-function pop(){
-  state='pop';popT=0;holding=false;shake=mine.kind?.6:.35;burst(0,0,mine.kind?90:40);msg('すぽーん！');buttons([]);sfx('pop');
+function pop(torn){
+  const big={SR:1,SSR:1}[vOf(mine).t];state='pop';popT=0;holding=false;if(!torn){shake=big?.6:.35;msg('すぽーん！')}burst(0,0,big?90:40);buttons([]);sfx('pop');
 }
 function got(){
-  const isNew=addDex(mine);state='got';card(isNew);
-  msg({gold:'ひ、光ってる！！！',sakura:'まんまる！？',fork:'足がある！！'}[mine.kind]||'抜けた！');
-  if(mine.kind)sfx('win');
+  const isNew=addDex(mine);state='got';card(isNew);if(mine.leafOnly)$('#card').innerHTML=`<h2>葉っぱだけ…${rarity(mine)}${isNew?'<span class="rare" style="background:#d9582b">図鑑NEW</span>':''}</h2><p>根っこは土の中に残ってしまった。この子では戦えない…</p>`;
+  const v=vOf(mine);
+  msg({ougon:'ひ、光ってる！！！',niji:'に、虹色！？',ningen:'…手がある！？',mitsumata:'足が3本ある！！',futamata:'足がある！！',sakurajima:'でっっか！',radish:'これ大根…？',ojisan:'おじさん…？',hana:'花が咲いてる！',kuro:'まっくろ！',moriguchi:'な、長い…！',chigire:'ちぎれた…',happa:'葉っぱだけ…'}[v.id]||'抜けた！');
+  if(v.t==='SR'||v.t==='SSR')sfx('win');else if(v.t==='B')sfx('lose');
+  const again=[`抜き直す（残り${Math.max(0,pullsLeft())}）`,()=>tryPull(()=>field())];
+  /* 葉っぱだけは戦えない */
+  if(mine.leafOnly){mine=store.get('mine',null);buttons([[again[0],again[1],'main']].concat(mine?[['準備画面へ',()=>menu()]]:[]));return}
   store.set('mine',mine);
   buttons([['この子に決定',()=>menu(),'main'],[`抜き直す（残り${Math.max(0,pullsLeft())}）`,()=>tryPull(()=>field())],['📸 自慢',()=>shareVeg(mine)]]);
 }
@@ -348,15 +379,15 @@ function fighter(d,x,z){
   /* 外側：傾き・位置・つぶれ（世界軸）、内側：相手の方を向く */
   const body=build(d), o=new THREE.Group();o.add(body);o.userData=body.userData;scene.add(o);
   body.rotation.y=Math.atan2(-x,-z);
-  const wide=d.thick*(d.fork?1.55:1);
+  const wide=d.thick*(d.legs?1.25+.15*d.legs:1);
   return{d,o,body,x,z,vx:0,vz:0,tx:0,tz:0,wx:0,wz:0,m:.5+d.kg,rad:d.thick+d.len*.09,
-    stab:clamp(.55+wide*1.5-d.len*.1,.45,2),cd:0,mood:0,fall:0,hop:0,hitT:-9,hitV:0,brace:0,braceCd:0,dodgeT:-9,st:1};
+    stab:clamp(.55+wide*1.5-d.len*.1+(d.root||0),.45,2.2),cd:0,mood:0,fall:0,hop:0,hitT:-9,hitV:0,brace:0,braceCd:0,dodgeT:-9,st:1,lunge:0,lungeT:0,henkaT:0};
 }
 const cpuLevel=()=>mode==='daily'?2:mode==='streak'?Math.min(2,level+Math.floor(wins/3)):level;
 function battle(){
-  const keep=mine;clear();state='fight';clock=0;soil.visible=false;showStage(true);camReset=true;$('#card').hidden=true;$('#meter').hidden=autoOn;$('#hp').hidden=false;
+  const keep=mine;clear();state='fight';clock=0;soil.visible=false;showStage(true);camReset=true;$('#card').hidden=true;$('#meter').hidden=true;$('#hp').hidden=false;
   frames=[];endAt=0;
-  me=fighter(keep,0,2.1);foe=fighter(rival,0,-2.1);foe.cd=1;me.cd=.1;clock=-1.4;
+  me=fighter(keep,0,2.1);foe=fighter(rival,0,-2.1);tachi=true;tachiT=0;msgT=0;
   $('#hpN1').textContent=mine.name;$('#hpN2').textContent=rival.name;
   intro=mode==='daily'?`今日の横綱「${rival.name.slice(3)}」`:mode==='streak'&&wins?`${wins+1}番目「${rival.name}」`:`「${rival.name}」`;buttons([['やめる',()=>menu()]]);
 }
@@ -365,7 +396,7 @@ function dash(f,dx,dz,power){
   f.st=Math.max(0,f.st-(.035+.06*power)*TIRE(f));
   f.vx+=Math.cos(a)*v;f.vz+=Math.sin(a)*v;
   f.wx+=Math.cos(a)*power*1.1;f.wz+=Math.sin(a)*power*1.1;
-  f.cd=CD0+f.m*CD1;f.hop=.3;if(f===me)sfx('dash');
+  f.cd=CD0+f.m*CD1;f.hop=.3;f.lunge=power;f.lungeT=.55;if(f===me)sfx('dash');
 }
 /* 負け方から決まり手を判定 */
 function kimarite(loser,winner,out){
@@ -389,25 +420,34 @@ function finish(win,out){
   $('#meter').hidden=true;arrow.visible=false;
   const again=()=>battle(), sh=['📸 シェア',()=>shareResult()], mv=['🎬 動画',()=>makeReplay()];
   buttons(mode==='streak'
-    ?(win?[['次の相手へ',()=>{rival=roll();battle()},'main'],mv,sh,['準備画面へ',()=>menu()]]:[['最初から挑戦',()=>{rival=roll();battle()},'main'],mv,sh,['準備画面へ',()=>menu()]])
+    ?(win?[['次の相手へ',()=>{rival=roll(null,true);battle()},'main'],mv,sh,['準備画面へ',()=>menu()]]:[['最初から挑戦',()=>{rival=roll(null,true);battle()},'main'],mv,sh,['準備画面へ',()=>menu()]])
     :[['もう一度',again,'main'],mv,sh,['準備画面へ',()=>menu()]]);
 }
 /* 軽さの恩恵（重いほど一撃は重いが、軽いほど速く連続で動ける） */
-const SHRINK=14, AGI=.55, CD0=.4, CD1=.5;
+const SHRINK=12, AGI=.55, CD0=.4, CD1=.5;
 /* 体力：重いほど減りが速い。減ると押す力・踏ん張りが落ちる */
-const TIRE=f=>Math.pow(f.m/1.4,.45), REGEN=.05;
+const TIRE=f=>Math.pow(f.m/1.4,.8), REGEN=.02;
 /* 個性：のっぽは上からのしかかる、ひねくれはひねりが効く */
-const BONUS=f=>(1+Math.abs(f.d.bend)*.8+Math.max(0,f.d.len-2.2)*.35)/1.15*(f.d.kind==='gold'?1.2:1);
+const BONUS=f=>(1+Math.abs(f.d.bend)*.8+Math.max(0,f.d.len-2.2)*.35)/1.15*(f.d.gold?1.2:f.d.arms?1.2:f.d.rainbow?1.12:1);
 /* 踏ん張り：短い間だけ倒れにくく・押されにくくなる */
 const STB=f=>f.stab*(f.brace>0?2:1)*(.65+.35*f.st);
 function brace(f){
   if(f.braceCd>0||state!=='fight'||clock<0)return;
-  f.brace=.7;f.braceCd=2.6;f.st=Math.max(0,f.st-.05*TIRE(f));if(f===me){sfx('brace');msg('ふんばり！')}
+  f.brace=.7;f.braceCd=2.6;f.st=Math.max(0,f.st-.05*TIRE(f));if(f===me){sfx('brace');say('ふんばり！')}
 }
+/* 立ち合い：最初の一回だけ自分で狙う。CPUは「真っすぐ当たる」か「変化する」 */
+function doTachi(dx,dz,power){
+  if(!tachi)return;tachi=false;clock=0;dash(me,dx,dz,power);say('のこった！');sfx('taiko');
+  const lv=cpuLevel();
+  if(Math.random()<[.12,.22,.32][lv])foe.henkaT=.08;
+  else{const miss=[1.2,.5,.15][lv];dash(foe,me.x-foe.x+R(-miss,miss),me.z-foe.z+R(-miss,miss),R(.5,1)*(lv?1:.8))}
+}
+function autoTachi(){doTachi(foe.x-me.x,foe.z-me.z,.6)}
+function say(t){msg(t);msgT=1.4}
 /* 自動で動く（CPUと、操作していないときの自分） */
 function ai(f,o,lv,edge){
-  const far=edge(f)>(stage===2?.6:.75), miss=[1.8,.6,.2][lv];
-  if(far)dash(f,-f.x,-f.z,.25);else{const dd=Math.hypot(o.x-f.x,o.z-f.z);dash(f,o.x-f.x+R(-miss,miss),o.z-f.z+R(-miss,miss),R(.3,.85)*clamp(dd/3,.5,1))}
+  const far=edge(f)>(stage===2?.68:.86), miss=[1.8,.6,.2][lv];
+  if(far)dash(f,-f.x,-f.z,.12+.2*f.st);else{const dd=Math.hypot(o.x-f.x,o.z-f.z);dash(f,o.x-f.x+R(-miss,miss),o.z-f.z+R(-miss,miss),R(.3,.85)*clamp(dd/3,.5,1))}
   f.cd+=R(.4,1.1)*[2,1,.6][lv]+(1-f.st)*.9;
 }
 /* いなし：突っ込んでくる相手を横にかわす。軽い大根ほど得意 */
@@ -427,29 +467,41 @@ function aiBrace(f,o,lv,edge,dt){
   if(d<2.6&&closing>2&&Math.random()<[.15,.4,.75][lv]*dt*12)brace(f);
 }
 function step(f,dt,edge){
-  f.cd-=dt;f.hop=Math.max(0,f.hop-dt);f.brace-=dt;f.braceCd-=dt;f.st=Math.min(1,f.st+REGEN*dt);
-  const fr=Math.exp(-(f.d.fork?2.6:1.9)*STAGES[stage].slip*dt*(f.brace>0?2.4:1));f.vx*=fr;f.vz*=fr;f.x+=f.vx*dt;f.z+=f.vz*dt;
+  f.cd-=dt;f.hop=Math.max(0,f.hop-dt);f.brace-=dt;f.braceCd-=dt;
+  /* 強く突っ込んで空振りすると、つんのめってバランスを崩す */
+  if(f.lungeT>0&&(f.lungeT-=dt)<=0&&f.lunge>.5){
+    const sp=Math.hypot(f.vx,f.vz)||1,k=(f.lunge-.4)*2.6/Math.sqrt(f.stab);f.wx+=f.vx/sp*k;f.wz+=f.vz/sp*k;
+    setMood(f.o,'hit');f.mood=.5;f.st=Math.max(0,f.st-.08);if(f===me)say('つんのめった！');
+  }f.st=Math.min(1,f.st+REGEN*dt);
+  const fr=Math.exp(-(f.d.legs?2.6:1.9)*STAGES[stage].slip*dt*(f.brace>0?2.4:1));f.vx*=fr;f.vz*=fr;f.x+=f.vx*dt;f.z+=f.vz*dt;
   const k=22*STB(f);
   f.wx+=-k*f.tx*dt;f.wz+=-k*f.tz*dt;const dm=Math.exp(-2.8*dt);f.wx*=dm;f.wz*=dm;
   f.tx+=f.wx*dt;f.tz+=f.wz*dt;
   if(f.mood>0&&(f.mood-=dt)<=0)setMood(f.o,'normal');
 }
 function physics(dt){
-  clock+=dt;if(clock<0)return;
-  const shrink=clamp(1-(clock-SHRINK)*.03,.45,1), edge=f=>STAGES[stage].edge(f.x,f.z)/shrink;step(me,dt,edge);step(foe,dt,edge);STAGES[stage].g.scale.set(shrink,1,shrink);
+  if(tachi){tachiT+=dt;if(tachiT>8)autoTachi();return}
+  clock+=dt;
+  if(foe.henkaT>0&&(foe.henkaT-=dt)<=0){
+    /* 変化：立ち合いで横に跳ぶ */
+    const dx=me.x-foe.x,dz=me.z-foe.z,l=Math.hypot(dx,dz)||1;let sx=-dz/l,sz=dx/l;if(Math.random()<.5){sx=-sx;sz=-sz}
+    dash(foe,sx+dx/l*.25,sz+dz/l*.25,.8);foe.dodgeT=clock;say('相手が変化した！');
+  }
+  const shrink=clamp(1-(clock-SHRINK)*.04,.45,1), edge=f=>STAGES[stage].edge(f.x,f.z)/shrink;step(me,dt,edge);step(foe,dt,edge);STAGES[stage].g.scale.set(shrink,1,shrink);
   const lv=cpuLevel();
   if(!aiDodge(foe,me,lv,edge,dt)&&foe.cd<=0)ai(foe,me,lv,edge);
   aiBrace(foe,me,lv,edge,dt);
   /* 自分：しばらく触っていなければオートで動く（踏ん張りは手動のみ） */
-  if(autoOn||simMode){if(!aiDodge(me,foe,simLv,edge,dt)&&me.cd<=0&&clock>.3)ai(me,foe,simLv,edge);aiBrace(me,foe,simLv,edge,dt)}
+  if(!aiDodge(me,foe,simLv,edge,dt)&&me.cd<=0&&clock>.8)ai(me,foe,simLv,edge);aiBrace(me,foe,simLv,edge,dt);
   let dx=foe.x-me.x,dz=foe.z-me.z,dist=Math.hypot(dx,dz)||.001,min=me.rad+foe.rad;
   if(dist<min){
     const nx=dx/dist,nz=dz/dist,over=min-dist,sum=me.m+foe.m;
     me.x-=nx*over*foe.m/sum;me.z-=nz*over*foe.m/sum;foe.x+=nx*over*me.m/sum;foe.z+=nz*over*me.m/sum;
     /* 押し合い：体力と重さで押す力が決まり、押すほど体力を使う */
-    const P=f=>7*(.4+.6*f.st)*Math.pow(f.m,.9), net=(P(me)-P(foe))*dt;
+    me.lungeT=foe.lungeT=0;
+    const P=f=>12*(.2+.8*f.st)*Math.pow(f.m,.9), net=(P(me)-P(foe))*dt;
     me.vx+=nx*net/me.m*.5;me.vz+=nz*net/me.m*.5;foe.vx+=nx*net/foe.m;foe.vz+=nz*net/foe.m;
-    for(const f of[me,foe]){f.st=Math.max(0,f.st-dt*.07*TIRE(f));f.touchT=clock}
+    for(const f of[me,foe]){f.st=Math.max(0,f.st-dt*.16*TIRE(f));f.touchT=clock}
     const rel=(me.vx-foe.vx)*nx+(me.vz-foe.vz)*nz;
     if(rel>0){
       const j=1.65*rel/(1/me.m+1/foe.m);
@@ -495,6 +547,8 @@ function place(f,dt){
 const dg=new THREE.SphereGeometry(.09,6,5),dmat=mat(0x6b4526);
 function burst(x,z,n){for(let i=0;i<n;i++){const m=mesh(dg,dmat);m.position.set(x+R(-.4,.4),.1,z+R(-.4,.4));dirt.push({m,v:new THREE.Vector3(R(-2.5,2.5),R(2,6),R(-2.5,2.5)),t:R(.5,1)})}}
 const arrow=new THREE.ArrowHelper(new THREE.Vector3(0,0,-1),new THREE.Vector3(),1,0xe8452c,.6,.45);scene.add(arrow);arrow.visible=false;
+/* 狙いの矢印は大根に隠れないよう常に手前に描く */
+for(const m of[arrow.line,arrow.cone]){m.material.depthTest=false;m.material.transparent=true;m.renderOrder=10}
 const cv=ren.domElement;
 let camReset=true;const camPos=new THREE.Vector3(), camLook=new THREE.Vector3(), fwd=new THREE.Vector3(0,0,-1);
 function toWorld(dx,dy){const right=new THREE.Vector3(-fwd.z,0,fwd.x);return right.multiplyScalar(dx).addScaledVector(fwd,-dy)}
@@ -519,18 +573,15 @@ function battleCam(dt,fit){
   fwd.set(camLook.x-camPos.x,0,camLook.z-camPos.z).normalize();
 }
 $('#camBtn').onclick=()=>{camMode=(camMode+1)%3;drag=null;$('#camBtn').textContent='カメラ：'+CAMS[camMode]};
-cv.onpointerdown=e=>{if(state==='fight'&&!autoOn){drag={x:e.clientX,y:e.clientY,dx:0,dy:0,t:performance.now()};cv.setPointerCapture(e.pointerId)}};
+cv.onpointerdown=e=>{if(state==='fight'&&tachi){drag={x:e.clientX,y:e.clientY,dx:0,dy:0,t:performance.now()};cv.setPointerCapture(e.pointerId)}};
 cv.onpointermove=e=>{if(drag){drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y}};
 cv.onpointercancel=()=>drag=null;
 cv.onpointerup=()=>{
   if(!drag||state!=='fight')return;const l=Math.hypot(drag.dx,drag.dy);
   const w=toWorld(drag.dx,drag.dy);
-  if(l>20&&me.cd<=0&&clock>=-.55){dash(me,-w.x,-w.z,clamp(l/140,.15,1));manualT=clock}
-  else if(l<14&&performance.now()-drag.t<350)brace(me);
+  if(l>20&&tachi)doTachi(-w.x,-w.z,clamp(l/140,.15,1));
   drag=null;
 };
-const toggleFace=()=>{faceOn=!faceOn;$('#faceBtn').textContent='顔：'+(faceOn?'あり':'なし');for(const o of[buried,me&&me.o,foe&&foe.o])if(o)o.userData.face.visible=faceOn};
-$('#faceBtn').onclick=toggleFace;
 /* ---- 効果音（WebAudioで合成、素材ファイルなし） ---- */
 let AC=null;
 addEventListener('pointerdown',()=>{if(!AC&&soundOn){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume()},true);
@@ -547,6 +598,7 @@ function sfx(k,v){
   try{
     if(k==='hit'){const s=clamp(v/6,.2,1);tone(140,45,.18,'sine',.5*s);noise(.12,900,.6*s)}
     else if(k==='dash')noise(.18,2200,.25);
+    else if(k==='tear'){noise(.25,700,.7);tone(220,60,.2,'sawtooth',.15)}
     else if(k==='brace'){tone(90,70,.25,'square',.12);noise(.08,500,.3)}
     else if(k==='pop')tone(260,1100,.22,'sine',.35);
     else if(k==='taiko'){tone(110,50,.5,'sine',.8);noise(.2,300,.5)}
@@ -585,7 +637,7 @@ async function openShare(canvas,text){
 function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=src})}
 async function shareVeg(d){
   const img=await loadImg(thumb(d));
-  const rare=d.kind==='gold'?'激レア':d.kind?'レア':'';
+  const rare=TIER[vOf(d).t][0];
   openShare(shareCard(img,[[`「${d.name}」`,64],[`${title(d)}　${d.kg.toFixed(2)}kg`,52]],rare),
     `畑から${rare?'【'+rare+'】':''}${title(d)}「${d.name}」(${d.kg.toFixed(2)}kg)が抜けた！`);
 }
@@ -664,16 +716,19 @@ function tick(now){
   if(state==='field'||state==='pop'||state==='got'){
     cam.position.set(0,3.6,8.5*Math.max(1,.62/cam.aspect));look=[0,.7,0];
     if(state==='field'){
-      pull=clamp(pull+(holding?dt/1.8:-dt*.35),0,1);$('#meter i').style.width=pull*100+'%';
+      const tier=vOf(mine).t, dur={B:1.8,N:1.8,R:2.5,SR:3.4,SSR:4.6}[tier], junk=tier==='B';
+      pull=clamp(pull+(holding?dt/dur:-dt*.35),0,1);$('#meter i').style.width=pull*100+'%';
       buried.position.set(holding?Math.sin(now/28)*.07*pull:0,-mine.len+.12+pull*pull*.65,0);
       buried.rotation.z=holding?Math.sin(now/55)*.07:0;
       if(holding&&Math.random()<pull*.35)burst(0,0,1);
-      if(pull>0)msg(pull>.65?'もうちょい…！':'ぐぐぐ…');
-      if(pull>=1)pop();
+      if(pull>0)msg(tier==='SSR'&&pull>.5?'な、なんだこの手応えは…！！':(tier==='SR'||tier==='SSR')&&pull>.3?'お、重い…！？':pull>.65?'もうちょい…！':'ぐぐぐ…');
+      /* はずれは途中で「ブチッ」とちぎれる */
+      if(junk&&pull>=.8){sfx('tear');shake=.25;msg('ブチッ！');pop(true)}
+      else if(pull>=1)pop();
     }else if(state==='pop'){
       popT+=dt;const t=Math.min(1,popT/1.1), y0=-mine.len+.77;
       buried.position.set(0,y0+(0.15-y0)*t+Math.sin(t*Math.PI)*2.2,0);
-      buried.rotation.set(0,t*Math.PI*4,0);if(t>=1){shake=mine.kind?.3:.12;got()}
+      buried.rotation.set(0,t*Math.PI*4,0);if(t>=1){shake={SR:1,SSR:1}[vOf(mine).t]?.3:.12;got()}
     }else if(buried){buried.rotation.y=Math.sin(now/900)*.5;buried.position.y=.15}
   }else if(me){
     battleCam(dt,fit);cam.position.copy(camPos);look=[camLook.x,camLook.y,camLook.z];
@@ -683,12 +738,12 @@ function tick(now){
       place(me,dt*ts);place(foe,dt*ts);recordFrame(now);
     }
     if(state==='fight'){
-      if(clock<0)msg(clock<-.55?intro+'　はっけよい…':'のこった！');else if(clock<3.5&&!wins&&me.brace<=0)msg(autoOn?'自動で戦うぞ！ 体力に注目':'引いて離すと突撃・タップで踏ん張り');else if(clock<3.5&&me.brace<=0)msg('');
+      if(tachi)msg(intro+'　はっけよい… 引っぱって狙え！（離すと立ち合い）');else if(msgT>0&&(msgT-=dt)<=0)msg('');
       for(const[f,i]of[[me,1],[foe,2]]){const e=$('#hp'+i);e.style.width=f.st*100+'%';e.classList.toggle('low',f.st<.25)}
       $('#meter i').style.width=(me.brace>0?100:clamp(1-me.braceCd/2.6,0,1)*100)+'%';$('#meter i').style.background=me.braceCd<=0?'#3f8f3a':'#e8742c';
       if(clock>SHRINK)msg('土俵が縮むぞ！');
       const l=drag?Math.hypot(drag.dx,drag.dy):0;arrow.visible=l>20;
-      if(l>20){arrow.position.set(me.x,.25,me.z);const w=toWorld(drag.dx,drag.dy);arrow.setDirection(w.multiplyScalar(-1).normalize());arrow.setLength(1+clamp(l/140,0,1)*2.5,.6,.45)}
+      if(l>20){arrow.position.set(me.x,.35,me.z);const w=toWorld(drag.dx,drag.dy);arrow.setDirection(w.multiplyScalar(-1).normalize());arrow.setLength(1+clamp(l/140,0,1)*2.5,.6,.45)}
     }
   }
   else{cam.position.set(0,8.6*fit,10.2*fit);look=[0,-.2,.5]}
@@ -701,7 +756,7 @@ function tick(now){
 /* 地面より下の大根は土と地面で隠す */
 ground.position.y=-3.9;ground.scale.y=1;
 const bed=mesh(new THREE.CylinderGeometry(30,30,3.2,48),mat(0x9cc46a));bed.position.y=-2.3;bed.castShadow=false;
-mine=store.get('mine',null);if(mine)menu();else field();requestAnimationFrame(tick);window.__ok=true;
+mine=store.get('mine',null);if(mine&&!mine.v)mine=null;if(mine)menu();else field();requestAnimationFrame(tick);window.__ok=true;
 /* 動作確認用：ローカルファイルで開いたときだけ内部の変数に触れられるようにする */
 if(location.protocol==='file:')window.G=new Proxy({},{has:(_,k)=>{try{eval(k);return true}catch(e){return false}},get:(_,k)=>k===Symbol.unscopables?undefined:eval(k),set:(_,k,v)=>{eval(k+'=v');return true}});
 </script>
