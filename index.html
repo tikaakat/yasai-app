@@ -319,6 +319,7 @@ function fighter(d,x,z){
 const cpuLevel=()=>mode==='daily'?2:mode==='streak'?Math.min(2,level+Math.floor(wins/3)):level;
 function battle(){
   const keep=mine;clear();state='fight';clock=0;soil.visible=false;showStage(true);camReset=true;$('#card').hidden=true;$('#meter').hidden=false;
+  frames=[];endAt=0;
   me=fighter(keep,0,2.1);foe=fighter(rival,0,-2.1);foe.cd=1;me.cd=.1;clock=-1.4;
   intro=mode==='daily'?`今日の横綱「${rival.name.slice(3)}」`:mode==='streak'&&wins?`${wins+1}番目「${rival.name}」`:`「${rival.name}」`;buttons([['やめる',()=>menu()]]);
 }
@@ -339,7 +340,7 @@ function kimarite(loser,winner,out){
 }
 function finish(win,out){
   const loser=win?foe:me, winner=win?me:foe, km=kimarite(loser,winner,out);
-  const prev=wins;state='end';slow=1.3;wins=win?wins+1:0;
+  const prev=wins;state='end';endAt=performance.now();slow=1.3;wins=win?wins+1:0;
   if(mode==='streak'&&wins>best){best=wins;store.set('best',best)}
   if(mode==='daily'&&win){const dl=store.get('daily',{});dl[today()]=true;store.set('daily',dl)}
   setMood(loser.o,'down');
@@ -348,10 +349,10 @@ function finish(win,out){
   const k=$('#kimarite');k.className=win?'win':'';k.innerHTML=`<b>${km}</b><small>${esc(sub)}</small>`;k.hidden=false;
   msg('');sfx('taiko');setTimeout(()=>sfx(win?'win':'lose'),350);
   $('#meter').hidden=true;arrow.visible=false;
-  const again=()=>battle(), sh=['📸 シェア',()=>shareResult()];
+  const again=()=>battle(), sh=['📸 シェア',()=>shareResult()], mv=['🎬 動画',()=>makeReplay()];
   buttons(mode==='streak'
-    ?(win?[['次の相手へ',()=>{rival=roll();battle()},'main'],sh,['準備画面へ',()=>menu()]]:[['最初から挑戦',()=>{rival=roll();battle()},'main'],sh,['準備画面へ',()=>menu()]])
-    :[['もう一度',again,'main'],sh,['準備画面へ',()=>menu()]]);
+    ?(win?[['次の相手へ',()=>{rival=roll();battle()},'main'],mv,sh,['準備画面へ',()=>menu()]]:[['最初から挑戦',()=>{rival=roll();battle()},'main'],mv,sh,['準備画面へ',()=>menu()]])
+    :[['もう一度',again,'main'],mv,sh,['準備画面へ',()=>menu()]]);
 }
 /* 軽さの恩恵（重いほど一撃は重いが、軽いほど速く連続で動ける） */
 const AGI=.55, CD0=.4, CD1=.5;
@@ -554,10 +555,66 @@ async function shareResult(){
     `${who}が${head} 決まり手は「${r.km}」${r.mode==='daily'?'（'+today()+'）':''}`);
 }
 
+/* ---- リプレイ動画（縦長9:16）----
+   対戦中の姿勢を記録しておき、決着前後だけを再生しながら録画する */
+let frames=[], endAt=0, rp=null;
+function snapF(f){const o=f.o,m=o.userData.moods;return[o.position.x,o.position.y,o.position.z,o.rotation.x,o.rotation.y,o.rotation.z,o.scale.x,o.scale.y,o.scale.z,f.body.rotation.y,m.down.visible?'down':m.hit.visible?'hit':'normal']}
+function recordFrame(now){
+  if(!me||(state==='end'&&now-endAt>2600))return;
+  frames.push({t:now,end:state==='end',c:[cam.position.x,cam.position.y,cam.position.z,camLook.x,camLook.y,camLook.z],a:snapF(me),b:snapF(foe),g:STAGES[stage].g.scale.x});
+  const from=(endAt||now)-4500;while(frames.length&&frames[0].t<from)frames.shift();
+}
+function applyF(f,s){f.o.position.set(s[0],s[1],s[2]);f.o.rotation.set(s[3],s[4],s[5]);f.o.scale.set(s[6],s[7],s[8]);f.body.rotation.y=s[9];setMood(f.o,s[10])}
+function pickMime(){for(const m of['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;return''}
+function makeReplay(){
+  const mime=pickMime();
+  if(!mime||!frames.length){openShareMsg('この環境では動画を作れません');return}
+  /* 決着の0.7秒前からスロー再生にする */
+  const fin=frames.findIndex(f=>f.end), t0=frames[0].t, tf=fin>0?frames[fin].t:frames[frames.length-1].t, list=[];
+  let vt=0;for(let i=0;i<frames.length;i++){const f=frames[i],next=frames[i+1];list.push({f,vt});if(next){const d=next.t-f.t,slowZone=next.t>tf-700&&next.t<tf+600;vt+=d*(slowZone?2.8:1)}}
+  const W=720,H=1280,comp=document.createElement('canvas');comp.width=W;comp.height=H;const cx=comp.getContext('2d');
+  share$.innerHTML='<div class="wrap"><p style="font-weight:bold">🎬 動画を作っています…</p><p id="rpP">0%</p></div>';share$.hidden=false;
+  ren.setPixelRatio(1);ren.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();
+  const stream=comp.captureStream(30), rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4e6}), chunks=[];
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  rec.onstop=()=>{resize();ren.setPixelRatio(Math.min(devicePixelRatio,2));resize();const last=frames[frames.length-1];applyF(me,last.a);applyF(foe,last.b);state='end';
+    const blob=new Blob(chunks,{type:mime.split(';')[0]});showVideo(blob)};
+  rp={list,i:0,start:performance.now(),total:vt+600,rec,comp,cx,W,H,fin:fin>0?list[fin].vt:vt};
+  state='replay';rec.start(200);
+}
+function replayTick(now){
+  const r=rp, t=now-r.start;
+  while(r.i<r.list.length-1&&r.list[r.i+1].vt<=t)r.i++;
+  const {f}=r.list[r.i];applyF(me,f.a);applyF(foe,f.b);STAGES[stage].g.scale.set(f.g,1,f.g);
+  cam.position.set(f.c[0],f.c[1],f.c[2]);cam.lookAt(f.c[3],f.c[4],f.c[5]);ren.render(scene,cam);
+  const {cx,W,H}=r, src=ren.domElement;cx.drawImage(src,0,0,W,H);
+  /* 上下の文字 */
+  cx.textAlign='center';cx.fillStyle='#0008';cx.fillRect(0,0,W,120);cx.fillStyle='#fff';cx.font='900 46px sans-serif';
+  cx.fillText(`「${mine.name}」vs「${rival.name}」`,W/2,78,W-40);
+  cx.fillStyle='#0008';cx.fillRect(0,H-90,W,90);cx.fillStyle='#fff';cx.font='bold 34px sans-serif';cx.fillText('#野菜相撲 大根の陣',W/2,H-34);
+  if(t>r.fin){const k=Math.min(1,(t-r.fin)/250), sc=3-2*k;cx.save();cx.translate(W/2,H*.32);cx.rotate(-.07);cx.scale(sc,sc);cx.globalAlpha=k;
+    cx.font='900 120px serif';const w=cx.measureText(lastResult.km).width+60;cx.fillStyle=lastResult.win?'#c58a12':'#b3261e';cx.fillRect(-w/2,-100,w,150);cx.strokeStyle='#fff';cx.lineWidth=8;cx.strokeRect(-w/2,-100,w,150);
+    cx.fillStyle='#fff';cx.fillText(lastResult.km,0,20);cx.restore()}
+  const e=share$.querySelector('#rpP');if(e)e.textContent=Math.min(100,t/r.total*100|0)+'%';
+  if(t>=r.total){state='encoding';r.rec.stop()}
+}
+function openShareMsg(t){share$.innerHTML=`<div class="wrap"><p>${esc(t)}</p><div class="sbtns"><button id="closeShare">閉じる</button></div></div>`;share$.hidden=false;share$.querySelector('#closeShare').onclick=()=>share$.hidden=true}
+function showVideo(blob){
+  const ext=blob.type.includes('mp4')?'mp4':'webm', url=URL.createObjectURL(blob), file=new File([blob],'yasai-sumo.'+ext,{type:blob.type});
+  const text=`「${mine.name}」の一番！ 決まり手は「${lastResult.km}」 #野菜相撲`;
+  share$.innerHTML=`<div class="wrap"><video src="${url}" controls autoplay loop muted playsinline style="width:100%;max-height:60vh;border-radius:10px;background:#000"></video><div class="sbtns" style="margin-top:8px"><button class="main" id="vShare">共有する</button><a class="btnlink" href="${url}" download="${file.name}">保存</a><button id="closeShare">閉じる</button></div><p id="vMsg"></p></div>`;
+  share$.hidden=false;share$.querySelector('#closeShare').onclick=()=>{share$.hidden=true;URL.revokeObjectURL(url)};
+  share$.querySelector('#vShare').onclick=async()=>{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text});return}catch(e){if(e.name==='AbortError')return}}
+    share$.querySelector('#vMsg').textContent='この環境では直接共有できません。「保存」してからSNSに投稿してください';
+  };
+}
+
 function resize(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 let last=performance.now();
 function tick(now){
+  if(state==='replay'){replayTick(now);requestAnimationFrame(tick);return}
   $('#camBtn').hidden=!(state==='fight'||state==='end');
   const dt=Math.min(.033,(now-last)/1000);last=now;
   const fit=Math.max(1,.8/cam.aspect);let look;
@@ -580,10 +637,10 @@ function tick(now){
     if(stop>0)stop-=dt;else{
       if(state==='fight'){physics(dt/2);if(state==='fight')physics(dt/2)}
       const ts=slow>0?.3:1;if(slow>0)slow-=dt;
-      place(me,dt*ts);place(foe,dt*ts);
+      place(me,dt*ts);place(foe,dt*ts);recordFrame(now);
     }
     if(state==='fight'){
-      if(clock<0)msg(clock<-.55?intro+'　はっけよい…':'のこった！');else if(clock<3.5&&!wins)msg(autoOn?'自動で戦う！ 引いて離すと突撃・タップで踏ん張り':'引いて離すと突撃・タップで踏ん張り');else if(clock<3.5&&me.brace<=0)msg('');
+      if(clock<0)msg(clock<-.55?intro+'　はっけよい…':'のこった！');else if(clock<3.5&&!wins&&me.brace<=0)msg(autoOn?'自動で戦う！ 引いて離すと突撃・タップで踏ん張り':'引いて離すと突撃・タップで踏ん張り');else if(clock<3.5&&me.brace<=0)msg('');
       $('#meter i').style.width=(me.brace>0?100:clamp(1-me.braceCd/2.6,0,1)*100)+'%';$('#meter i').style.background=me.braceCd<=0?'#3f8f3a':'#e8742c';
       if(clock>25)msg('土俵が縮むぞ！');
       const l=drag?Math.hypot(drag.dx,drag.dy):0;arrow.visible=l>20;
