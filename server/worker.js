@@ -52,8 +52,13 @@ async function addToBox(db, u, d) {
 const boxCount = async (db, u) => (await db.prepare('SELECT COUNT(*) n FROM box WHERE user_id=?').bind(u.id).first()).n;
 
 const routes = {
-  /* 新しい端末：アカウントと合言葉を作る */
-  async 'POST /api/register'(req, db) {
+  /* 新しい端末：アカウントと合言葉を作る。同じ接続元からの連打は断る（無料枠の書き込みを守る） */
+  async 'POST /api/register'(req, db, u, body, env) {
+    if (env.REG_LIMIT) {
+      const ip = req.headers.get('cf-connecting-ip') || 'unknown';
+      const {success} = await env.REG_LIMIT.limit({key: ip});
+      if (!success) return fail(429, 'too_many');
+    }
     const id = crypto.randomUUID(), token = newToken();
     await db.prepare('INSERT INTO users(id,token_hash,created_at) VALUES(?,?,?)').bind(id, await sha256(token), Date.now()).run();
     return json({token});
@@ -191,6 +196,6 @@ export default {
     if (req.method === 'POST') { try { body = await req.json() } catch { body = {} } }
     let u = null;
     if (!OPEN.has(key)) { u = await auth(req, env.DB); if (!u) return fail(401, 'unauthorized') }
-    try { return await h(req, env.DB, u, body) } catch (e) { console.error(e); return fail(500, 'server_error') }
+    try { return await h(req, env.DB, u, body, env) } catch (e) { console.error(e); return fail(500, 'server_error') }
   },
 };
