@@ -452,7 +452,7 @@ function watchAd(done){
 function realAd(done){
   loadAds();
   share$.innerHTML='<div class="wrap"><p>広告を読み込んでいます…</p><div class="sbtns"><button id="adX">やめる</button></div></div>';share$.hidden=false;
-  let ready=false;const none=setTimeout(()=>{if(!ready){share$.innerHTML='<div class="wrap"><p>いまは見られる広告がありません。少し時間をおいて試してね</p><div class="sbtns"><button id="adX">閉じる</button></div></div>';share$.querySelector('#adX').onclick=()=>share$.hidden=true}},6000);
+  let ready=false;const none=setTimeout(()=>{if(!ready){console.warn('ads: no reward ad available');share$.innerHTML='<div class="wrap"><p>いまは見られる広告がありません。少し時間をおいて試してね</p><div class="sbtns"><button id="adX">閉じる</button></div></div>';share$.querySelector('#adX').onclick=()=>share$.hidden=true}},8000);
   share$.querySelector('#adX').onclick=()=>{clearTimeout(none);share$.hidden=true};
   adBreak({type:'reward',name:'reward',
     beforeAd:()=>{audioPause(true)},afterAd:()=>{audioPause(false)},
@@ -1227,6 +1227,8 @@ ground.position.y=-3.9;ground.scale.y=1;
 const bed=mesh(new THREE.CylinderGeometry(30,30,3.2,48),mat(0x9cc46a));bed.position.y=-2.3;bed.castShadow=false;
 {const old=store.get('mine',null);if(!box().length&&old&&old.v)addBox(old)}
 state='loading';requestAnimationFrame(tick);
+/* 広告は起動時に先読みしておく（押してから読むと間に合わない） */
+loadAds();
 msg('読み込み中…');
 connect().then(async ok=>{
   mine=activeD();if(mine)return menu();
