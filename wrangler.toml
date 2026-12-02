@@ -3,6 +3,9 @@ name = "yasai-sumo"
 main = "server/worker.js"
 compatibility_date = "2024-11-01"
 
+# 公開先：dosukoi.spia-net.com（workers.dev でも見られる）
+routes = [{ pattern = "dosukoi.spia-net.com", custom_domain = true }]
+
 # ゲーム本体（public/ の中身）は、公開や dev のたびに worker に組み込む
 [build]
 command = "node server/build-static.mjs"
@@ -16,4 +19,4 @@ database_id = "28423d7a-c1ef-44ee-8e18-79eaee5a5609"
 
 # 広告（Google H5 ゲーム広告）の ID。AdSense の審査が通ったら "ca-pub-1234567890123456" のように書いて公開し直す
 [vars]
-ADSENSE_CLIENT = ""
+ADSENSE_CLIENT = "ca-pub-1675960433520636"

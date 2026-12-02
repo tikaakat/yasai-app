@@ -2,7 +2,7 @@
 
 ゲーム本体（`public/`）と API（`server/worker.js`）を、1つの Cloudflare Workers として公開します。データは D1（データベース）に保存します。
 
-**公開済み：https://yasai-sumo.tg728-de.workers.dev**（D1 はアジア太平洋リージョン）
+**公開済み：https://dosukoi.spia-net.com**（予備：https://yasai-sumo.tg728-de.workers.dev 、D1 はアジア太平洋リージョン）
 
 ## 構成
 
