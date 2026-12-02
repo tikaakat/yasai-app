@@ -34,6 +34,13 @@ button.main{background:#e8742c;color:#fff}
 #btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 #meter{height:14px;background:#0002;border-radius:7px;overflow:hidden;margin-bottom:10px}#meter i{display:block;height:100%;width:0;background:#e8742c}
 [hidden]{display:none!important}
+#splash{position:fixed;inset:0;z-index:10;background:#bfe3f5;display:grid;place-items:center;text-align:center;transition:opacity .35s}
+#splash.out{opacity:0;pointer-events:none}
+#splash img{width:150px;height:150px;animation:bob 1.2s ease-in-out infinite}
+#splash h1{margin:8px 0 2px;font:900 40px/1.1 serif;color:#fff;-webkit-text-stroke:7px #3a2a18;paint-order:stroke fill}
+#splash h2{margin:0;font:900 24px serif;color:#ffd84a;-webkit-text-stroke:5px #3a2a18;paint-order:stroke fill}
+#splash p{margin-top:14px;font-weight:bold;color:#3a2a18}
+@keyframes bob{50%{transform:translateY(-10px) rotate(4deg)}}
 #reveal{position:fixed;inset:0;z-index:3;display:grid;place-items:center;background:#1a100899}
 #reveal .rv{width:min(300px,80vw);background:#fffdf6;border-radius:18px;padding:14px;text-align:center;box-shadow:0 10px 30px #0006;animation:rvIn .35s ease-out}
 #reveal .call{font:900 15px sans-serif;color:#8a7c68;letter-spacing:.1em}
@@ -107,6 +114,7 @@ button.main{background:#e8742c;color:#fff}
 </style>
 </head>
 <body>
+<div id="splash"><div><img src="icon.png" alt=""><h1>野菜相撲</h1><h2>大根の陣</h2><p id="splashMsg">読み込み中…</p></div></div>
 <div id="top"><b>野菜相撲 大根の陣</b><span><button id="camBtn" style="font-size:13px;padding:8px 12px">カメラ：中継</button> <button id="sndBtn" style="font-size:13px;padding:8px 12px">音：あり</button></span></div>
 <div id="msg"></div>
 <div id="kimarite" hidden></div>
@@ -117,7 +125,7 @@ button.main{background:#e8742c;color:#fff}
 <div id="cutin" hidden><small></small><b></b></div>
 <div id="menu" hidden></div>
 <div id="panel"><div id="hp" hidden><div class="hp"><span id="hpN1"></span><div class="bar"><i id="hp1"></i></div><div class="sp"><i id="sp1"></i></div></div><div class="hp foe"><span id="hpN2"></span><div class="bar"><i id="hp2"></i></div><div class="sp"><i id="sp2"></i></div></div></div><div id="meter"><i></i></div><div id="card" hidden></div><div id="btns"></div></div>
-<script>setTimeout(()=>{if(!window.__ok)document.getElementById('msg').textContent='3Dの読み込みに失敗しました。再読み込みしてください'},10000)</script>
+<script>setTimeout(()=>{if(!window.__ok){const t='3Dの読み込みに失敗しました。再読み込みしてください';document.getElementById('msg').textContent=t;const s=document.getElementById('splashMsg');if(s)s.textContent=t}},10000)</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 const $=s=>document.querySelector(s);
@@ -170,6 +178,7 @@ const crowd=new THREE.Group();scene.add(crowd);crowd.visible=false;
   /* 観客の影は描かない（スマホで重くなるため） */
   crowd.traverse(o=>{o.castShadow=false});
 }
+function hideSplash(){const s=document.getElementById('splash');if(s&&!s.classList.contains('out')){s.classList.add('out');setTimeout(()=>s.remove(),400)}}
 function showStage(on){STAGES.forEach((t,i)=>{t.g.visible=on&&i===stage;t.g.scale.set(1,1,1)});crowd.visible=on}
 /* 座布団が舞う */
 const zabM=[mat(0x6a3b8c),mat(0xb0302a),mat(0x2f6f6a)], zabG=new THREE.BoxGeometry(.55,.09,.55);
@@ -464,7 +473,7 @@ function realAd(done){
 function audioPause(on){try{if(AC)on?AC.suspend():AC.resume()}catch(e){}}
 let boxSort='new', boxPick=null, teamSel=0, swapNew=null;
 function menu(view){
-  clear();state='menu';soil.visible=false;showStage(true);msg('');buttons([]);$('#card').hidden=true;$('#meter').hidden=true;
+  hideSplash();clear();state='menu';soil.visible=false;showStage(true);msg('');buttons([]);$('#card').hidden=true;$('#meter').hidden=true;
   mine=activeD();if(!mine)return field(true);
   const m=$('#menu');m.hidden=false;const y=m.scrollTop, again=v=>{menu(v);m.scrollTop=y};
   const sortbar=`<div class="sortbar">${[['new','新しい順'],['rare','レア順'],['kg','重い順']].map(([k,t])=>`<button data-sort="${k}" class="${boxSort===k?'sel':''}" aria-pressed="${boxSort===k}">${t}</button>`).join('')}</div>`;
@@ -572,7 +581,7 @@ const msg=t=>$('#msg').textContent=t;
 function buttons(list){const b=$('#btns');b.innerHTML='';for(const[t,f,c]of list){const x=document.createElement('button');x.textContent=t;x.className=c||'';x.onclick=f;b.appendChild(x)}return b}
 function clear(){$('#menu').hidden=true;$('#reveal').hidden=true;revealing=false;crowdHype=0;$('#cutin').hidden=true;fx$.innerHTML='';onos.length=0;evs.length=0;zoomKick=0;$('#crit').hidden=true;slowHit=0;$('#hp').hidden=true;$('#kimarite').hidden=true;slow=0;for(const f of[me,foe])if(f)scene.remove(f.o);me=foe=null;if(buried){scene.remove(buried);buried=null}dirt.forEach(p=>scene.remove(p.m));dirt=[];arrow.visible=false;drag=null}
 function field(first,preset){
-  clear();state='field';pull=0;holding=false;mine=preset||roll(null,!!first);soil.visible=true;showStage(false);$('#card').hidden=true;$('#meter').hidden=false;
+  hideSplash();clear();state='field';pull=0;holding=false;mine=preset||roll(null,!!first);soil.visible=true;showStage(false);$('#card').hidden=true;$('#meter').hidden=false;
   buried=build(mine);scene.add(buried);msg('下のボタンを長押しして抜こう');
   const b=buttons([['長押しで抜く',null,'main']]).firstChild;
   b.onpointerdown=ev=>{holding=true;b.setPointerCapture(ev.pointerId)};
@@ -1226,10 +1235,9 @@ function tick(now){
 ground.position.y=-3.9;ground.scale.y=1;
 const bed=mesh(new THREE.CylinderGeometry(30,30,3.2,48),mat(0x9cc46a));bed.position.y=-2.3;bed.castShadow=false;
 {const old=store.get('mine',null);if(!box().length&&old&&old.v)addBox(old)}
-state='loading';requestAnimationFrame(tick);
+showStage(false);soil.visible=false;state='loading';requestAnimationFrame(tick);
 /* 広告は起動時に先読みしておく（押してから読むと間に合わない） */
 loadAds();
-msg('読み込み中…');
 connect().then(async ok=>{
   mine=activeD();if(mine)return menu();
   /* はじめての1本（サーバーでは無料・必ず戦える大根） */
