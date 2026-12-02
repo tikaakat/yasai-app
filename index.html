@@ -54,6 +54,9 @@ button.main{background:#e8742c;color:#fff}
 .rare.r2{background:linear-gradient(90deg,#c58a12,#f5d469,#c58a12);color:#3a2a18}
 .dex{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 10px}
 .dex div{background:#fff;border-radius:12px;padding:8px 4px;text-align:center;font-size:11px;box-shadow:0 2px 6px #0001}
+.dex div.on{outline:3px solid #3f8f3a}.dex div.pick{outline:3px solid #d9582b}.dex div{cursor:pointer;position:relative}.dex .tag{position:absolute;top:4px;left:4px;font-size:10px;font-weight:bold;background:#3f8f3a;color:#fff;border-radius:6px;padding:0 4px}
+.slots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}.slots div{background:#fff;border-radius:12px;padding:4px 2px;text-align:center;font-size:11px;min-height:96px;cursor:pointer;box-shadow:0 2px 6px #0001}.slots div.cur{outline:3px solid #d9582b}.slots b{display:block;font-size:12px}.slots img{width:100%;height:56px;object-fit:contain}
+.sortbar{display:flex;gap:6px;margin:0 0 8px}.sortbar button{flex:1;padding:8px;font-size:12px}.sortbar button.sel{background:#3a2a18;color:#fff}
 .dex div.no{background:#e9e3d6;color:#a69c8a}
 .dex em{display:block;font-style:normal;font-size:22px;margin-bottom:2px}
 .daily{display:block;width:100%;margin:0 0 10px;padding:14px;background:#3a2a18!important;color:#fff!important;text-align:left}
@@ -144,6 +147,8 @@ const crowd=new THREE.Group();scene.add(crowd);crowd.visible=false;
       g.position.set(Math.cos(a)*rad,y,Math.sin(a)*rad);g.lookAt(0,y,0);g.userData={y,ph:R(0,6),sp:R(5,9)};crowd.add(g);
     }
   }
+  /* 観客の影は描かない（スマホで重くなるため） */
+  crowd.traverse(o=>{o.castShadow=false});
 }
 function showStage(on){STAGES.forEach((t,i)=>{t.g.visible=on&&i===stage;t.g.scale.set(1,1,1)});crowd.visible=on}
 /* 座布団が舞う */
@@ -379,12 +384,21 @@ function stats(d){
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const store={get(k,v){try{const x=localStorage.getItem('yasai.'+k);return x==null?v:JSON.parse(x)}catch(e){return v}},set(k,v){try{localStorage.setItem('yasai.'+k,JSON.stringify(v))}catch(e){}}};
 function rarity(d){const[t,c]=TIER[vOf(d).t];return t?`<span class="rare ${c}">${t}</span>`:''}
+/* ---- 手持ち：抜いた大根をためておき、戦う子を選べる ---- */
+const BOX_MAX=50, POS=['先鋒','次鋒','中堅','副将','大将'];
+const box=()=>store.get('box',[]), saveBox=b=>store.set('box',b);
+function activeD(){const b=box(),id=store.get('active',null);return b.find(d=>d.uid===id)||b[0]||null}
+function setActive(uid){store.set('active',uid)}
+function addBox(d){const b=box();if(b.length>=BOX_MAX)return false;d.uid=d.uid||Date.now().toString(36)+Math.random().toString(36).slice(2,7);d.w=d.w||0;d.l=d.l||0;d.at=Date.now();b.push(d);saveBox(b);if(!store.get('active',null))setActive(d.uid);return true}
+function recordBout(d,win){const b=box(),e=b.find(x=>x.uid===d.uid);if(!e)return;win?e.w++:e.l++;saveBox(b);d.w=e.w;d.l=e.l}
+const TORDER={SSR:0,SR:1,R:2,N:3,B:4};
+function sortedBox(by){const b=box();return by==='rare'?b.sort((x,y)=>TORDER[vOf(x).t]-TORDER[vOf(y).t]||y.kg-x.kg):by==='kg'?b.sort((x,y)=>y.kg-x.kg):b.sort((x,y)=>(y.at||0)-(x.at||0))}
 function addDex(d){
   const dex=store.get('dex2',{}), t=vOf(d).id, e=dex[t]||{n:0};
   e.n++;if(!e.d||d.kg>e.d.kg)e.d=d;dex[t]=e;store.set('dex2',dex);return e.n===1;
 }
 const thumbCache=new Map();
-function thumbOf(d){const k=JSON.stringify(d);if(!thumbCache.has(k))thumbCache.set(k,thumb(d));return thumbCache.get(k)}
+function thumbOf(d){const k=d.uid||JSON.stringify(d);if(!thumbCache.has(k))thumbCache.set(k,thumb(d));return thumbCache.get(k)}
 function pcard(d,cls,who,tools){
   return`<section class="pc ${cls}"><div class="who"><span>${who}「${esc(d.name)}」</span><span>${title(d)}${rarity(d)}</span></div><div class="body"><img alt="${title(d)}" src="${thumbOf(d)}"><div>${stats(d).map(([n,v])=>`<div class="stat">${n}<div class="bar"><i style="width:${clamp(v,.06,1)*100}%"></i></div></div>`).join('')}</div></div><div class="spec">${d.kg.toFixed(2)}kg・長さ${(d.len*15).toFixed(0)}cm・太さ${(d.thick*14).toFixed(1)}cm・曲がり${Math.round(Math.abs(d.bend)*100)}%</div><div class="tools">${tools}</div></section>`;
 }
@@ -400,6 +414,7 @@ const PULLS_PER_DAY=5, AD_BONUS=3, ADS_PER_DAY=3;
 function gacha(){const g=store.get('gacha',{});if(g.day!==today())return{day:today(),used:0,bonus:0,ads:0};return g}
 const pullsLeft=()=>{const g=gacha();return PULLS_PER_DAY+g.bonus-g.used};
 function tryPull(fn){
+  if(box().length>=BOX_MAX){share$.innerHTML=`<div class="wrap"><p style="font-weight:bold">手持ちがいっぱいです（${BOX_MAX}体）</p><p>手持ちから逃がすと、また抜けるようになります</p><div class="sbtns"><button class="main" id="goBox">手持ちを開く</button><button id="closeShare">閉じる</button></div></div>`;share$.hidden=false;share$.querySelector('#closeShare').onclick=()=>share$.hidden=true;share$.querySelector('#goBox').onclick=()=>{share$.hidden=true;menu('box')};return}
   if(pullsLeft()<=0)return outOfPulls(fn);
   const g=gacha();g.used++;store.set('gacha',g);fn();
 }
@@ -417,33 +432,90 @@ function watchAd(done){
   const iv=setInterval(()=>{t--;const e=share$.querySelector('#adT');if(e)e.textContent=t;if(t<=0){clearInterval(iv);done()}},1000);
   share$.querySelector('#adX').onclick=()=>{clearInterval(iv);share$.hidden=true};
 }
+let boxSort='new', boxPick=null, teamSel=0;
 function menu(view){
   clear();state='menu';soil.visible=false;showStage(true);msg('');buttons([]);$('#card').hidden=true;$('#meter').hidden=true;
-    const m=$('#menu');m.hidden=false;const y=m.scrollTop, again=v=>{menu(v);m.scrollTop=y};
+  mine=activeD();if(!mine)return field(true);
+  const m=$('#menu');m.hidden=false;const y=m.scrollTop, again=v=>{menu(v);m.scrollTop=y};
+  const sortbar=`<div class="sortbar">${[['new','新しい順'],['rare','レア順'],['kg','重い順']].map(([k,t])=>`<button data-sort="${k}" class="${boxSort===k?'sel':''}" aria-pressed="${boxSort===k}">${t}</button>`).join('')}</div>`;
+  const cell=(d,extra)=>`<div data-uid="${d.uid}" class="${extra||''}"><img src="${thumbOf(d)}" style="width:100%;height:70px;object-fit:contain" alt="">${esc(d.name)}<br>${title(d)}<br>${d.kg.toFixed(2)}kg・${d.w||0}勝${d.l||0}敗${({SR:1,SSR:1})[vOf(d).t]?`<span class="tag" style="background:${vOf(d).t==='SSR'?'#c58a12':'#7d3fa0'}">${TIER[vOf(d).t][0]}</span>`:''}</div>`;
+  const bindSort=v=>m.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{boxSort=b.dataset.sort;again(v)});
   if(view==='dex'){
     const dex=store.get('dex2',{}), have=VARIETIES.filter(v=>dex[v.id]).length;
     m.innerHTML=`<div class="wrap"><div class="head"><b>野菜図鑑 ${have}/${VARIETIES.length}</b><button data-a="back">もどる</button></div><div class="dex">`
-     +VARIETIES.map(v=>{const e=dex[v.id],tg=TIER[v.t];return e?`<div><img src="${thumbOf(e.d)}" style="width:100%;height:70px;object-fit:contain" alt="">${v.n}<br>${e.n}本${e.d.leafOnly?'':'・最重'+e.d.kg.toFixed(2)+'kg'}</div>`:`<div class="no"><em>？</em>？？？${tg[0]?`<br><span class="rare ${tg[1]}" style="margin:0">${tg[0]}</span>`:''}</div>`}).join('')
+     +VARIETIES.map(v=>{const e=dex[v.id],tg=TIER[v.t];return e?`<div style="cursor:default"><img src="${thumbOf(e.d)}" style="width:100%;height:70px;object-fit:contain" alt="">${v.n}<br>${e.n}本${e.d.leafOnly?'':'・最重'+e.d.kg.toFixed(2)+'kg'}</div>`:`<div class="no" style="cursor:default"><em>？</em>？？？${tg[0]?`<br><span class="rare ${tg[1]}" style="margin:0">${tg[0]}</span>`:''}</div>`}).join('')
      +`</div></div>`;
     m.querySelector('[data-a=back]').onclick=()=>menu();return;
   }
-  const dw=store.get('daily',{})[today()];
+  if(view==='box'){
+    /* 手持ち：タップで選んで「この子で戦う」「逃がす」 */
+    const b=sortedBox(boxSort), act=mine.uid, pk=b.find(d=>d.uid===boxPick);
+    m.innerHTML=`<div class="wrap"><div class="head"><b>手持ち ${b.length}/${BOX_MAX}</b><button data-a="back">もどる</button></div>`
+     +(pk?pcard(pk,'',pk.uid===act?'出場中':'選択中',`<button data-a="use" ${pk.uid===act?'disabled':''}>⚔️ この子で戦う</button><button data-a="free" ${pk.uid===act?'disabled':''}>${boxPick==='confirm:'+pk.uid?'本当に逃がす？':'🍃 逃がす'}</button>`):'<p class="spec">タップすると、戦う子を交代したり、畑に逃がしたりできます</p>')
+     +sortbar+`<div class="dex">${b.map(d=>cell(d,d.uid===act?'on':d.uid===boxPick?'pick':'')).join('')}</div></div>`;
+    m.querySelector('[data-a=back]').onclick=()=>{boxPick=null;menu()};bindSort('box');
+    m.querySelectorAll('[data-uid]').forEach(e=>e.onclick=()=>{boxPick=e.dataset.uid;again('box')});
+    const use=m.querySelector('[data-a=use]'),free=m.querySelector('[data-a=free]');
+    if(use)use.onclick=()=>{setActive(pk.uid);boxPick=null;again('box')};
+    if(free)free.onclick=()=>{if(free.textContent.includes('本当')){saveBox(box().filter(d=>d.uid!==pk.uid));store.set('team',(store.get('team',[])).map(u=>u===pk.uid?null:u));boxPick=null;again('box')}else{free.textContent='本当に逃がす？'}};
+    return;
+  }
+  if(view==='team'){
+    /* 団体戦の5人を選ぶ：枠をタップして選び、下の手持ちから入れる */
+    const b=sortedBox(boxSort), byId=Object.fromEntries(b.map(d=>[d.uid,d]));
+    let team=store.get('team',[]).slice(0,5);while(team.length<5)team.push(null);team=team.map(u=>byId[u]?u:null);
+    const ready=team.every(Boolean);
+    m.innerHTML=`<div class="wrap"><div class="head"><b>団体戦</b><button data-a="back">もどる</button></div>`
+     +`<p class="spec" style="text-align:left">先鋒から大将まで5人で戦い、先に3勝したチームの勝ち。相手チームは土俵に上がるまで秘密。枠をタップして選び、下の手持ちから入れてね。</p>`
+     +`<div class="slots">${team.map((u,i)=>`<div data-slot="${i}" class="${i===teamSel?'cur':''}"><b>${POS[i]}</b>${u?`<img src="${thumbOf(byId[u])}" alt="">${esc(byId[u].name)}`:'<span style="color:#b5a99a;line-height:56px">空き</span>'}</div>`).join('')}</div>`
+     +`<div class="modes" style="margin-bottom:10px"><button data-a="tgo" style="background:#7a2a8c;grid-column:1/-1" ${ready?'':'disabled'}>団体戦 開始！<small>${ready?'5人そろった':'あと'+team.filter(u=>!u).length+'人'}</small></button></div>`
+     +sortbar+`<div class="dex">${b.map(d=>cell(d,team.includes(d.uid)?'on':'')).join('')}</div></div>`;
+    m.querySelector('[data-a=back]').onclick=()=>menu();bindSort('team');
+    m.querySelectorAll('[data-slot]').forEach(e=>e.onclick=()=>{const i=+e.dataset.slot;if(teamSel===i&&team[i]){team[i]=null;store.set('team',team)}teamSel=i;again('team')});
+    m.querySelectorAll('[data-uid]').forEach(e=>e.onclick=()=>{const u=e.dataset.uid,at=team.indexOf(u);if(at>=0)team[at]=null;team[teamSel]=u;store.set('team',team);const nx=team.indexOf(null);if(nx>=0)teamSel=nx;again('team')});
+    const go=m.querySelector('[data-a=tgo]');if(go)go.onclick=()=>startTeam(team.map(u=>byId[u]));
+    return;
+  }
+  const dw=store.get('daily',{})[today()], bl=box().length;
   m.innerHTML=`<div class="wrap"><div class="head"><b>野菜相撲 大根の陣</b></div>`
    +`<button class="daily" data-a="daily">📅 今日の横綱に挑む ${dw?'✅ 勝利済み':''}<small>全員が同じ相手。今日勝てるのは何人？（土俵・CPU「強」で固定）</small></button>`
-   +pcard(mine,'','自分',`<button data-a="field">🌱 畑で抜く（今日あと${Math.max(0,pullsLeft())}回）</button>`)
+   +pcard(mine,'',`自分（${mine.w||0}勝${mine.l||0}敗）`,`<button data-a="field">🌱 畑で抜く（あと${Math.max(0,pullsLeft())}回）</button><button data-a="box">🎒 手持ち ${bl}/${BOX_MAX}</button>`)
    +`<section class="pc foe hide"><div class="who"><span>相手</span><span>？？？</span></div><div class="body"><div class="q">？</div><div class="spec" style="text-align:left;font-size:13px">誰が出てくるかは、土俵に上がるまでのお楽しみ。<br>レアな相手ほど手ごわい。</div></div><div class="tools"><span style="align-self:center;font-size:13px;color:#8a7c68">CPUの強さ</span><div class="seg">`+['弱','普','強'].map((t,i)=>`<button data-l="${i}" aria-pressed="${i===level}" class="${i===level?'sel':''}">${t}</button>`).join('')+'</div></div></section>'
    +'<div class="stages">'+STAGES.map((t,i)=>`<button data-s="${i}" aria-pressed="${i===stage}" class="${i===stage?'sel':''}">${t.name}<small>${t.note}</small></button>`).join('')+'</div>'
-   +`<div class="modes"><button data-a="streak" style="background:#3f8f3a">連勝チャレンジ<small>自己ベスト ${best}連勝・3勝ごとに相手が強くなる</small></button><button data-a="vs" style="background:#d9582b">VS CPU<small>誰が出るかお楽しみの1番勝負</small></button><button data-a="dex" style="background:#7a5030">野菜図鑑<small>${VARIETIES.filter(v=>store.get('dex2',{})[v.id]).length}/${VARIETIES.length} 種</small></button><button data-a="share" style="background:#3a7bd5">📸 大根を自慢<small>画像つきでシェア</small></button></div></div>`;
+   +`<div class="modes"><button data-a="vs" style="background:#d9582b">VS CPU<small>誰が出るかお楽しみの1番勝負</small></button><button data-a="streak" style="background:#3f8f3a">連勝チャレンジ<small>自己ベスト ${best}連勝・3勝ごとに相手が強くなる</small></button><button data-a="team" style="background:#7a2a8c" ${bl<5?'disabled':''}>団体戦<small>${bl<5?`手持ちが5体で解放（あと${5-bl}体）`:'先鋒〜大将の5人で勝負'}</small></button><button data-a="dex" style="background:#7a5030">野菜図鑑<small>${VARIETIES.filter(v=>store.get('dex2',{})[v.id]).length}/${VARIETIES.length} 種</small></button><button data-a="share" style="background:#3a7bd5;grid-column:1/-1">📸 大根を自慢<small>画像つきでシェア</small></button></div></div>`;
   m.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{level=+b.dataset.l;again()});
   m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{stage=+b.dataset.s;again()});
   m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
     const a=b.dataset.a;
     if(a==='field')tryPull(()=>field());
+    else if(a==='box'){boxPick=null;menu('box')}
+    else if(a==='team'){teamSel=0;menu('team')}
     else if(a==='dex')menu('dex');
     else if(a==='share')shareVeg(mine);
     else if(a==='daily'){mode='daily';wins=0;stage=0;rival=dailyRival();battle()}
     else{mode=a;wins=0;rival=roll(null,true);battle()}
   });
+}
+/* ---- 団体戦：先に3勝したチームの勝ち。相手の大将ほど強い ---- */
+let team=null;
+function startTeam(members){
+  const cpu=[0,1,2,3,4].map(i=>{let best=null;for(let k=0;k<1+i;k++){const d=roll(null,true);if(!best||d.kg*(1+.4*(4-TORDER[vOf(d).t]))>best.kg*(1+.4*(4-TORDER[vOf(best).t])))best=d}return best});
+  team={me:members,cpu,i:0,score:[0,0],log:[]};mode='team';wins=0;nextBout();
+}
+function nextBout(){mine=team.me[team.i];rival=team.cpu[team.i];battle()}
+function teamResult(){
+  const[a,b]=team.score, win=a>b;state='teamEnd';clear();state='teamEnd';showStage(true);mine=activeD();
+  const k=$('#kimarite');k.className=win?'win':'';k.innerHTML=`<b>団体戦 ${win?'優勝':'敗退'}</b><small>${a} 対 ${b}　${team.log.map((r,i)=>POS[i]+(r?'○':'●')).join(' ')}</small>`;k.hidden=false;
+  sfx(win?'win':'lose');if(win){crowdHype=1;sfx('cheer',1);setTimeout(()=>zabuton(30),300)}
+  lastResult={win,km:`団体戦 ${a}-${b}`,wins:0,mode:'team',rival:'CPUチーム'};
+  buttons([['もう一度',()=>startTeam(team.me),'main'],['📸 シェア',()=>shareTeam()],['準備画面へ',()=>menu()]]);
+}
+async function shareTeam(){
+  const imgs=await Promise.all(team.me.map(d=>loadImg(thumb(d)))), c=document.createElement('canvas');c.width=c.height=760;const x=c.getContext('2d');
+  x.fillStyle='#bfe3f5';x.fillRect(0,0,760,760);imgs.forEach((im,i)=>x.drawImage(im,(i%3)*250+(i>2?125:0),i>2?330:20,260,260));
+  const[a,b]=team.score;
+  openShare(shareCard(c,[[`団体戦 ${a>b?'優勝！':'敗退…'} ${a}-${b}`,58],[team.log.map((r,i)=>POS[i]+(r?'○':'●')).join(' '),40]],a>b?'優勝':''),
+    `野菜相撲の団体戦で${a>b?'優勝':'敗退'}（${a}-${b}）！ 大将は「${team.me[4].name}」(${title(team.me[4])})`);
 }
 
 /* ---- 状態 ---- */
@@ -451,8 +523,8 @@ let slowHit=0, dodges=0, tachi=false, tachiT=0, msgT=0, simLv=1, intro='', state
 const msg=t=>$('#msg').textContent=t;
 function buttons(list){const b=$('#btns');b.innerHTML='';for(const[t,f,c]of list){const x=document.createElement('button');x.textContent=t;x.className=c||'';x.onclick=f;b.appendChild(x)}return b}
 function clear(){$('#menu').hidden=true;$('#reveal').hidden=true;revealing=false;crowdHype=0;$('#cutin').hidden=true;fx$.innerHTML='';onos.length=0;evs.length=0;zoomKick=0;$('#crit').hidden=true;slowHit=0;$('#hp').hidden=true;$('#kimarite').hidden=true;slow=0;for(const f of[me,foe])if(f)scene.remove(f.o);me=foe=null;if(buried){scene.remove(buried);buried=null}dirt.forEach(p=>scene.remove(p.m));dirt=[];arrow.visible=false;drag=null}
-function field(){
-  clear();state='field';pull=0;holding=false;mine=roll();soil.visible=true;showStage(false);$('#card').hidden=true;$('#meter').hidden=false;
+function field(first){
+  clear();state='field';pull=0;holding=false;mine=roll(null,!!first);soil.visible=true;showStage(false);$('#card').hidden=true;$('#meter').hidden=false;
   buried=build(mine);scene.add(buried);msg('下のボタンを長押しして抜こう');
   const b=buttons([['長押しで抜く',null,'main']]).firstChild;
   b.onpointerdown=ev=>{holding=true;b.setPointerCapture(ev.pointerId)};
@@ -479,9 +551,10 @@ function got(){
   if(v.t==='SR'||v.t==='SSR')sfx('win');else if(v.t==='B')sfx('lose');
   const again=[`抜き直す（残り${Math.max(0,pullsLeft())}）`,()=>tryPull(()=>field())];
   /* 葉っぱだけは戦えない */
-  if(mine.leafOnly){mine=store.get('mine',null);buttons([[again[0],again[1],'main']].concat(mine?[['準備画面へ',()=>menu()]]:[]));return}
-  store.set('mine',mine);
-  buttons([['この子に決定',()=>menu(),'main'],[`抜き直す（残り${Math.max(0,pullsLeft())}）`,()=>tryPull(()=>field())],['📸 自慢',()=>shareVeg(mine)]]);
+  const back=activeD()?[['準備画面へ',()=>menu()]]:[];
+  if(mine.leafOnly){buttons([[again[0],again[1],'main']].concat(back));return}
+  if(!addBox(mine)){msg(`手持ちがいっぱい（${BOX_MAX}体）…手持ちから逃がしてね`);buttons([['手持ちを開く',()=>menu('box'),'main'],again]);return}
+  buttons([['この子で戦う',()=>{setActive(mine.uid);menu()},'main'],again,['📸 自慢',()=>shareVeg(mine)]].concat(back.length?[['手持ちに入れて戻る',()=>menu()]]:[]));
 }
 function fighter(d,x,z){
   /* 外側：傾き・位置・つぶれ（世界軸）、内側：相手の方を向く */
@@ -491,13 +564,13 @@ function fighter(d,x,z){
   return{d,o,body,x,z,vx:0,vz:0,tx:0,tz:0,wx:0,wz:0,m:.5+d.kg,rad:d.thick+d.len*.09,
     stab:clamp(.55+wide*1.5-d.len*.1+(d.root||0),.45,2.2),cd:0,mood:0,fall:0,hop:0,hitT:-9,hitV:0,brace:0,braceCd:0,dodgeT:-9,st:1,lunge:0,lungeT:0,henkaT:0,slapA:0,slapT:R(.3,.6),sp:0,special:null,spin:0,trail:0};
 }
-const cpuLevel=()=>mode==='daily'?2:mode==='streak'?Math.min(2,level+Math.floor(wins/3)):level;
+const cpuLevel=()=>mode==='daily'?2:mode==='team'?Math.min(2,level+(team.i>=3?1:0)):mode==='streak'?Math.min(2,level+Math.floor(wins/3)):level;
 function battle(){
   const keep=mine;clear();state='fight';clock=0;soil.visible=false;showStage(true);camReset=true;$('#card').hidden=true;$('#meter').hidden=true;$('#hp').hidden=false;
   frames=[];endAt=0;
   me=fighter(keep,0,2.1);foe=fighter(rival,0,-2.1);tachi=true;tachiT=0;msgT=0;
   $('#hpN1').textContent=mine.name;$('#hpN2').textContent=rival.name;
-  intro=mode==='daily'?`今日の横綱「${rival.name.slice(3)}」`:mode==='streak'&&wins?`${wins+1}番目「${rival.name}」`:`「${rival.name}」`;buttons([['やめる',()=>menu()]]);
+  intro=mode==='team'?`${POS[team.i]}戦（${team.score[0]}-${team.score[1]}）「${rival.name}」`:mode==='daily'?`今日の横綱「${rival.name.slice(3)}」`:mode==='streak'&&wins?`${wins+1}番目「${rival.name}」`:`「${rival.name}」`;buttons([['やめる',()=>menu()]]);
   if(!simQuiet)revealRival();
 }
 function dash(f,dx,dz,power){
@@ -524,17 +597,20 @@ function finish(win,out){
   const prev=wins;state='end';endAt=performance.now();slow=1.3;wins=win?wins+1:0;
   if(mode==='streak'&&wins>best){best=wins;store.set('best',best)}
   if(mode==='daily'&&win){const dl=store.get('daily',{});dl[today()]=true;store.set('daily',dl)}
+  if(!simQuiet&&mine.uid)recordBout(mine,win);
   setMood(loser.o,'down');
   /* 吹っ飛び：会心・必殺技・強い突き出しで決まると、回転しながら場外へ飛んでいく */
   const big=clock-(winner.critT||-9)<1.5||winner.special||clock-(winner.spEnd||-9)<1||(out&&loser.hitV>3.5);
   if(big&&!simQuiet){let dx=loser.x-winner.x,dz=loser.z-winner.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;const sp=R(7,10);loser.fly={vx:dx*sp,vy:R(7,9),vz:dz*sp,y:loser.o.position.y,ax:dz,az:-dx,ang:0};ono('ズガーン！！',loser.x,loser.d.len+.5,loser.z,'big');shake=.6}
   if(!simQuiet){crowdHype=1;sfx('cheer',1);setTimeout(()=>zabuton(win&&({SR:1,SSR:1}[vOf(rival).t]||mode==='daily')?26:big?14:6),500)}
-  const sub=(win?`勝ち！「${mine.name}」の勝利`:`負け…「${rival.name}」の勝利`)+(mode==='streak'?(win?`（${wins}連勝中）`:`（${prev}連勝でストップ）`):'');
+  if(mode==='team'){team.log.push(win);team.score[win?0:1]++}
+  const sub=(win?`勝ち！「${mine.name}」の勝利`:`負け…「${rival.name}」の勝利`)+(mode==='team'?`（${POS[team.i]}戦 団体${team.score[0]}-${team.score[1]}）`:mode==='streak'?(win?`（${wins}連勝中）`:prev?`（${prev}連勝でストップ）`:''):'');
   lastResult={win,km,wins:mode==='streak'&&!win?prev:wins,mode,rival:rival.name};
   const k=$('#kimarite');k.className=win?'win':'';k.innerHTML=`<b style="font-size:min(clamp(44px,14vw,84px),${Math.floor(78/Math.max(4,km.length))}vw)">${km}</b><small>${esc(sub)}</small>`;k.hidden=false;
   msg('');sfx('taiko');setTimeout(()=>sfx(win?'win':'lose'),350);
   $('#meter').hidden=true;arrow.visible=false;
   const again=()=>battle(), sh=['📸 シェア',()=>shareResult()], mv=['🎬 動画',()=>makeReplay()];
+  if(mode==='team'){const done=team.score[0]>=3||team.score[1]>=3;buttons(done?[['団体戦の結果へ',teamResult,'main'],mv,sh]:[[`次は${POS[team.i+1]}戦`,()=>{team.i++;nextBout()},'main'],mv,sh,['やめる',()=>menu()]]);return}
   buttons(mode==='streak'
     ?(win?[['次の相手へ',()=>{rival=roll(null,true);battle()},'main'],mv,sh,['準備画面へ',()=>menu()]]:[['最初から挑戦',()=>{rival=roll(null,true);battle()},'main'],mv,sh,['準備画面へ',()=>menu()]])
     :mode==='daily'?[['もう一度',again,'main'],mv,sh,['準備画面へ',()=>menu()]]
@@ -613,7 +689,7 @@ let revealing=false;
 function revealRival(){
   const v=vOf(rival), t=v.t, el=$('#reveal');revealing=true;
   el.className=t==='SSR'?'ssr':t==='SR'?'sr':'';
-  el.innerHTML=`<div class="rv"><div class="call">${mode==='daily'?'今日の横綱':'にし〜'}</div><div class="q">？</div><div class="nm">？？？</div></div>`;el.hidden=false;sfx('drum');
+  el.innerHTML=`<div class="rv"><div class="call">${mode==='daily'?'今日の横綱':mode==='team'?'相手チームの'+POS[team.i]:'にし〜'}</div><div class="q">？</div><div class="nm">？？？</div></div>`;el.hidden=false;sfx('drum');
   let done=false;const fin=()=>{if(done)return;done=true;el.hidden=true;revealing=false;clearTimeout(t2)};
   const t1=setTimeout(()=>{
     el.querySelector('.q').outerHTML=`<img src="${thumbOf(rival)}" alt="">`;
@@ -1074,7 +1150,8 @@ function tick(now){
 /* 地面より下の大根は土と地面で隠す */
 ground.position.y=-3.9;ground.scale.y=1;
 const bed=mesh(new THREE.CylinderGeometry(30,30,3.2,48),mat(0x9cc46a));bed.position.y=-2.3;bed.castShadow=false;
-mine=store.get('mine',null);if(mine&&!mine.v)mine=null;if(mine)menu();else field();requestAnimationFrame(tick);window.__ok=true;
+{const old=store.get('mine',null);if(!box().length&&old&&old.v)addBox(old)}
+mine=activeD();if(mine)menu();else field(true);requestAnimationFrame(tick);window.__ok=true;
 /* 動作確認用：ローカルファイルで開いたときだけ内部の変数に触れられるようにする */
 if(location.protocol==='file:')window.G=new Proxy({},{has:(_,k)=>{try{eval(k);return true}catch(e){return false}},get:(_,k)=>k===Symbol.unscopables?undefined:eval(k),set:(_,k,v)=>{eval(k+'=v');return true}});
 </script>
