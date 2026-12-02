@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>利用規約｜野菜相撲 大根の陣</title>
+<link rel="icon" href="icon.png">
+<style>
+:root{--bg:#f4efe2;--fg:#3a2a18;--sub:#6a5d4c;--card:#fffdf6;--accent:#3f8f3a;--line:#e6dccb}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.8 sans-serif}
+main{max-width:720px;margin:auto;padding:24px max(16px,env(safe-area-inset-left)) 48px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 6px;padding-left:10px;border-left:4px solid var(--accent)}
+small,.note{color:var(--sub)}a{color:#2f6fa7}
+section{background:var(--card);border-radius:14px;padding:4px 18px 14px;margin-top:14px}
+.tbl{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}td.r,th.r{text-align:right}
+tr.tier td{background:#f1ebdc;font-weight:bold}
+</style>
+</head>
+<body>
+<main>
+<p><a href="./">← ゲームにもどる</a></p>
+<h1>利用規約</h1>
+<small>最終更新日：2026年12月2日</small>
+<section>
+<p>この規約は、「野菜相撲 大根の陣」（以下「本ゲーム」）を利用するすべての方に適用されます。本ゲームを利用した時点で、この規約に同意したものとします。</p>
+
+<h2>1. 本ゲームについて</h2>
+<p>本ゲームは無料で遊べます。大根を抜く（ガチャ）回数には1日の上限があり、広告を見る、または肥料を使うことで追加できます。抜いた大根やゲーム内の記録に財産的な価値はなく、換金や他人への譲渡はできません。</p>
+
+<h2>2. 禁止事項</h2>
+<ul>
+<li>不正なプログラムやツールを使う、サーバーに過度な負荷をかけるなど、運営を妨げる行為</li>
+<li>不具合を意図的に利用する行為</li>
+<li>他人になりすます行為、他人の引き継ぎコードを不正に使う行為</li>
+<li>法令や公序良俗に反する行為</li>
+</ul>
+
+<h2>3. データの取り扱い</h2>
+<p>記録は端末ごとの合言葉で管理しています。ブラウザのデータを消したり端末をなくしたりすると、引き継ぎコードを発行していない限り、記録は元に戻せません。取得する情報については<a href="privacy.html">プライバシーポリシー</a>をご覧ください。</p>
+
+<h2>4. 変更・中断・終了</h2>
+<p>運営者は、事前の告知なく、本ゲームの内容（大根の能力や出現率を含む）を変更し、または提供を中断・終了することがあります。</p>
+
+<h2>5. 免責</h2>
+<p>運営者は、本ゲームに不具合がないこと、記録が失われないことを保証しません。本ゲームの利用によって生じた損害について、運営者の故意または重大な過失による場合を除き、責任を負いません。</p>
+
+<h2>6. 規約の変更</h2>
+<p>この規約は、必要に応じて変更することがあります。変更後の規約は、このページに掲載した時点から有効になります。</p>
+
+<h2>7. お問い合わせ</h2>
+<p>運営者：〔運営者名〕<br>連絡先：〔お問い合わせ先（メールアドレスまたはフォームのURL）〕</p>
+</section>
+
+<section id="rates">
+<h2>大根の出現率</h2>
+<p class="note">畑で抜く（ガチャ）1回あたりの出現率です。ゲーム内のデータから自動で計算しています。</p>
+<div class="tbl"><table><thead><tr><th>品種</th><th class="r">出現率</th></tr></thead><tbody id="rateBody"><tr><td colspan="2">読み込み中…</td></tr></tbody></table></div>
+</section>
+</main>
+<script type="module">
+import {VARIETIES, TIER} from './daikon.js';
+const total = VARIETIES.reduce((a, v) => a + v.w, 0), pct = w => (w / total * 100).toFixed(2) + '%';
+const order = ['SSR', 'SR', 'R', 'N', 'B'], name = t => ({SSR: '激レア', SR: '超レア', R: 'レア', N: 'ふつう', B: 'ざんねん'})[t];
+let html = '';
+for (const t of order) {
+  const vs = VARIETIES.filter(v => v.t === t);
+  html += `<tr class="tier"><td>${name(t)}（合計）</td><td class="r">${pct(vs.reduce((a, v) => a + v.w, 0))}</td></tr>`;
+  html += vs.map(v => `<tr><td>${v.n}</td><td class="r">${pct(v.w)}</td></tr>`).join('');
+}
+document.getElementById('rateBody').innerHTML = html;
+</script>
+</body>
+</html>

@@ -3,7 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>野菜相撲 大根の陣（モック）</title>
+<title>野菜相撲 大根の陣</title>
+<meta name="description" content="畑から大根を抜いて、土俵でぶつけ合う3D野菜相撲。43種の大根、必殺技、団体戦、番付チャレンジ。">
+<meta name="theme-color" content="#bfe3f5">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="野菜相撲 大根の陣">
+<meta property="og:title" content="野菜相撲 大根の陣">
+<meta property="og:description" content="抜いて、育てて、ぶつかり合う！ 43種の大根で相撲をとる3Dゲーム">
+<meta property="og:url" content="%ORIGIN%/">
+<meta property="og:image" content="%ORIGIN%/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="ads-client" content="%ADSENSE_CLIENT%">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#bfe3f5;font-family:sans-serif;color:#3a2a18;user-select:none;-webkit-user-select:none}
 canvas{display:block;touch-action:none}
@@ -401,21 +415,53 @@ async function tryPull(fn,opt){
   catch(e){if(e.code==='no_pulls'){await refresh();outOfPulls(fn)}else netError(e)}
 }
 function outOfPulls(fn){
-  const g=online&&srvGacha?{ads:srvGacha.ads}:gacha(), canAd=g.ads<(online&&srvGacha?srvGacha.adsMax:ADS_PER_DAY);
+  const g=online&&srvGacha?{ads:srvGacha.ads}:gacha(), canAd=adsAvailable()&&g.ads<(online&&srvGacha?srvGacha.adsMax:ADS_PER_DAY);
   share$.innerHTML=`<div class="wrap"><p style="font-size:17px;font-weight:bold">今日はもう抜けません</p><p>畑は毎日0時に回復します（1日${PULLS_PER_DAY}回）</p><div class="sbtns" style="flex-direction:column">`
-   +(canAd?`<button class="main" id="adBtn">▶ 広告を見て ＋${AD_BONUS}回<small style="display:block;font-size:11px;font-weight:normal">今日あと${ADS_PER_DAY-g.ads}回まで</small></button>`:'<p>今日の広告ボーナスは使い切りました</p>')
+   +(!adsAvailable()?'':canAd?`<button class="main" id="adBtn">▶ 広告を見て ＋${AD_BONUS}回<small style="display:block;font-size:11px;font-weight:normal">今日あと${ADS_PER_DAY-g.ads}回まで</small></button>`:'<p>今日の広告ボーナスは使い切りました</p>')
    +(hiryo()>=HIRYO_PULL?`<button id="hiBtn">🌿 肥料${HIRYO_PULL}で1回抜く（いま${hiryo()}）</button>`:`<p style="font-size:12px">肥料が${HIRYO_PULL}たまると1回抜けます（いま${hiryo()}）</p>`)
-   +`<button disabled>回数パックを買う（準備中）</button><button id="closeShare">あとで</button></div></div>`;
+   +`<button id="closeShare">あとで</button></div></div>`;
   share$.hidden=false;share$.querySelector('#closeShare').onclick=()=>share$.hidden=true;
   const hb=share$.querySelector('#hiBtn');if(hb)hb.onclick=()=>{share$.hidden=true;tryPull(fn,{hiryo:true})};
   if(canAd)share$.querySelector('#adBtn').onclick=()=>watchAd(async()=>{share$.hidden=true;if(online){try{srvGacha=(await api('POST','/api/ad')).gacha}catch(e){return netError(e)}}else{const g=gacha();g.ads++;g.bonus+=AD_BONUS;store.set('gacha',g)}tryPull(fn)});
 }
 /* 広告の仮実装：本番はここを広告SDK（H5 Games Ads / AdMob のリワード広告）に差し替える */
+/* ---- 広告 ----
+   本番：Google の H5 ゲーム広告（Ad Placement API）のリワード広告。広告ID はサーバーが <meta name="ads-client"> に入れる。
+   広告ID がまだない本番では広告ボタンを出さない。サーバーなし（試遊ページなど）では仮の広告で動作確認できる */
+const ADS_CLIENT=(document.querySelector('meta[name=ads-client]')||{}).content||'';
+const adsReal=/^ca-pub-\d+$/.test(ADS_CLIENT);
+let adsLoaded=false;
+function loadAds(){
+  if(!adsReal||adsLoaded)return;adsLoaded=true;
+  window.adsbygoogle=window.adsbygoogle||[];window.adBreak=window.adConfig=o=>window.adsbygoogle.push(o);
+  const sc=document.createElement('script');sc.async=true;sc.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+ADS_CLIENT;sc.crossOrigin='anonymous';
+  if(/[?&]adtest=1/.test(location.search))sc.dataset.adbreakTest='on';
+  document.head.appendChild(sc);
+  adConfig({preloadAdBreaks:'on',sound:'on'});
+}
+/* 広告ボタンを出せるか：本物の広告ID があるか、サーバーなしの動作確認のとき */
+const adsAvailable=()=>adsReal||!online;
 function watchAd(done){
+  if(adsReal)return realAd(done);
+  if(online)return;
   let t=5;share$.innerHTML=`<div class="wrap"><div style="height:220px;display:grid;place-items:center;background:#3a2a18;color:#fff;border-radius:12px;font-weight:bold">広告（仮）<br><span id="adT" style="font-size:40px">${t}</span></div><p>最後まで見ると回数が増えます</p><div class="sbtns"><button id="adX">閉じる（ボーナスなし）</button></div></div>`;
   const iv=setInterval(()=>{t--;const e=share$.querySelector('#adT');if(e)e.textContent=t;if(t<=0){clearInterval(iv);done()}},1000);
   share$.querySelector('#adX').onclick=()=>{clearInterval(iv);share$.hidden=true};
 }
+/* リワード広告：用意できた広告があるときだけ beforeReward が呼ばれる。最後まで見たら adViewed */
+function realAd(done){
+  loadAds();
+  share$.innerHTML='<div class="wrap"><p>広告を読み込んでいます…</p><div class="sbtns"><button id="adX">やめる</button></div></div>';share$.hidden=false;
+  let ready=false;const none=setTimeout(()=>{if(!ready){share$.innerHTML='<div class="wrap"><p>いまは見られる広告がありません。少し時間をおいて試してね</p><div class="sbtns"><button id="adX">閉じる</button></div></div>';share$.querySelector('#adX').onclick=()=>share$.hidden=true}},6000);
+  share$.querySelector('#adX').onclick=()=>{clearTimeout(none);share$.hidden=true};
+  adBreak({type:'reward',name:'reward',
+    beforeAd:()=>{audioPause(true)},afterAd:()=>{audioPause(false)},
+    beforeReward:showAdFn=>{ready=true;clearTimeout(none);showAdFn()},
+    adDismissed:()=>{share$.hidden=true},
+    adViewed:()=>{share$.hidden=true;done()},
+    adBreakDone:()=>{}});
+}
+function audioPause(on){try{if(AC)on?AC.suspend():AC.resume()}catch(e){}}
 let boxSort='new', boxPick=null, teamSel=0, swapNew=null;
 function menu(view){
   clear();state='menu';soil.visible=false;showStage(true);msg('');buttons([]);$('#card').hidden=true;$('#meter').hidden=true;
@@ -474,7 +520,7 @@ function menu(view){
    +pcard(mine,'',`自分（${mine.w||0}勝${mine.l||0}敗）`,`<button data-a="field">🌱 畑で抜く（あと${Math.max(0,pullsLeft())}回）</button><button data-a="box">🎒 手持ち ${bl}/${BOX_MAX}</button>`)
    +`<section class="pc foe hide"><div class="who"><span>相手</span><span>？？？</span></div><div class="body"><div class="q">？</div><div class="spec" style="text-align:left;font-size:13px">誰が出てくるかは、土俵に上がるまでのお楽しみ。<br>レアな相手ほど手ごわい。</div></div><div class="tools"><span style="align-self:center;font-size:13px;color:#8a7c68">CPUの強さ</span><div class="seg">`+['弱','普','強'].map((t,i)=>`<button data-l="${i}" aria-pressed="${i===level}" class="${i===level?'sel':''}">${t}</button>`).join('')+'</div></div></section>'
    +'<div class="stages">'+STAGES.map((t,i)=>`<button data-s="${i}" aria-pressed="${i===stage}" class="${i===stage?'sel':''}">${t.name}<small>${t.note}</small></button>`).join('')+'</div>'
-   +`<div class="modes"><button data-a="vs" style="background:#d9582b">VS CPU<small>誰が出るかお楽しみの1番勝負</small></button><button data-a="banzuke" style="background:#3f8f3a">番付チャレンジ<small>序ノ口→横綱の10番。最高位：${(b=>b>=0?RANKS[b]:'まだなし')(store.get('bz',{best:-1}).best)}${store.get('bz',{}).clears?`・横綱撃破${store.get('bz',{}).clears}回`:''}</small></button><button data-a="team" style="background:#7a2a8c" ${bl<5?'disabled':''}>団体戦<small>${bl<5?`手持ちが5体で解放（あと${5-bl}体）`:'先鋒〜大将の5人で勝負'}</small></button><button data-a="dex" style="background:#7a5030">野菜図鑑<small>${VARIETIES.filter(v=>store.get('dex2',{})[v.id]).length}/${VARIETIES.length} 種</small></button><button data-a="share" style="background:#3a7bd5;grid-column:1/-1">📸 大根を自慢<small>画像つきでシェア</small></button></div>${online?'<p class="spec" style="margin-top:12px"><button data-a="transfer" style="font-size:13px;padding:8px 14px">🔁 機種変更（引き継ぎ）</button></p>':'<p class="spec" style="margin-top:12px">この画面ではデータは端末だけに保存されます</p>'}</div>`;
+   +`<div class="modes"><button data-a="vs" style="background:#d9582b">VS CPU<small>誰が出るかお楽しみの1番勝負</small></button><button data-a="banzuke" style="background:#3f8f3a">番付チャレンジ<small>序ノ口→横綱の10番。最高位：${(b=>b>=0?RANKS[b]:'まだなし')(store.get('bz',{best:-1}).best)}${store.get('bz',{}).clears?`・横綱撃破${store.get('bz',{}).clears}回`:''}</small></button><button data-a="team" style="background:#7a2a8c" ${bl<5?'disabled':''}>団体戦<small>${bl<5?`手持ちが5体で解放（あと${5-bl}体）`:'先鋒〜大将の5人で勝負'}</small></button><button data-a="dex" style="background:#7a5030">野菜図鑑<small>${VARIETIES.filter(v=>store.get('dex2',{})[v.id]).length}/${VARIETIES.length} 種</small></button><button data-a="share" style="background:#3a7bd5;grid-column:1/-1">📸 大根を自慢<small>画像つきでシェア</small></button></div>${online?'<p class="spec" style="margin-top:12px"><button data-a="transfer" style="font-size:13px;padding:8px 14px">🔁 機種変更（引き継ぎ）</button></p>':'<p class="spec" style="margin-top:12px">この画面ではデータは端末だけに保存されます</p>'}<p class="spec"><a href="terms.html" target="_blank">利用規約・出現率</a>　<a href="privacy.html" target="_blank">プライバシーポリシー</a></p></div>`;
   m.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{level=+b.dataset.l;again()});
   m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{stage=+b.dataset.s;again()});
   m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
@@ -623,7 +669,7 @@ function finish(win,out){
     lastResult.wins=bzI;
     if(win&&bzI<9)buttons([[`次は${RANKS[bzI+1]}戦`,()=>{bzI++;rival=banzukeRival(bzI);battle()},'main'],mv,sh,['やめる',()=>menu()]]);
     else if(win)buttons([['🏆 横綱撃破！最初から',startBanzuke,'main'],mv,sh,['準備画面へ',()=>menu()]]);
-    else buttons((bzAd?[]:[['▶ 広告を見て再挑戦（1回）',()=>watchAd(()=>{bzAd=true;share$.hidden=true;battle()}),'main']]).concat([['序ノ口から',startBanzuke,bzAd?'main':''],mv,sh,['準備画面へ',()=>menu()]]));
+    else buttons((bzAd||!adsAvailable()?[]:[['▶ 広告を見て再挑戦（1回）',()=>watchAd(()=>{bzAd=true;share$.hidden=true;battle()}),'main']]).concat([['序ノ口から',startBanzuke,bzAd?'main':''],mv,sh,['準備画面へ',()=>menu()]]));
     return;
   }
   if(mode==='team'){const done=team.score[0]>=3||team.score[1]>=3;buttons(done?[['団体戦の結果へ',teamResult,'main'],mv,sh]:[[`次は${POS[team.i+1]}戦`,()=>{team.i++;nextBout()},'main'],mv,sh,['やめる',()=>menu()]]);return}
