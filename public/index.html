@@ -167,72 +167,7 @@ function zabuton(n){
 const soil=new THREE.Group();scene.add(soil);
 mesh(new THREE.CylinderGeometry(2,2.6,.7,32),mat(0x7a5030),soil).position.y=-.35;
 
-/* ---- 個体生成 ---- */
-/* 文字列から決まる乱数：同じ名前なら必ず同じ大根が生える */
-function hashStr(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}return h>>>0}
-function seeded(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-const SH1=['練馬','三浦','青首','聖護院','白峰','雪見','霜月','冬晴','守口','亀戸','大蔵','辛味'];
-const SH2=['山','錦','海','富士','龍','嵐','丸','花','颯','鳳'];
-/* ---- 品種：出現の重み・レア度・形と色 ---- */
-const TIER={B:['ざんねん','tb'],N:['',''],R:['レア','tr'],SR:['超レア','tsr'],SSR:['激レア','r2']};
-const VARIETIES=[
-  {id:'aokubi',n:'青首大根',t:'N',w:220,g:()=>{}},
-  {id:'shirokubi',n:'白首大根',t:'N',w:55,g:d=>{d.neck=0}},
-  {id:'debu',n:'ぽっちゃり大根',t:'N',w:50,g:(d,r)=>{d.len=r(1.7,2.2);d.thick=r(.68,.8)}},
-  {id:'nemuri',n:'ねむり大根',t:'N',w:45,g:d=>{d.sleepy=true}},
-  {id:'doronko',n:'泥んこ大根',t:'N',w:45,g:d=>{d.pattern='dirt'}},
-  {id:'nerima',n:'練馬大根',t:'N',w:90,g:(d,r)=>{d.len=r(2.6,3.2);d.thick=r(.32,.44);d.shape='taper';d.neck=.2}},
-  {id:'miura',n:'三浦大根',t:'N',w:80,g:(d,r)=>{d.len=r(2,2.6);d.thick=r(.56,.7);d.shape='bulge';d.neck=.2}},
-  {id:'mini',n:'ミニ大根',t:'N',w:70,g:(d,r)=>{d.len=r(1.15,1.5);d.thick=r(.28,.38)}},
-  {id:'magari',n:'ひねくれ大根',t:'N',w:70,g:(d,r,rnd)=>{d.bend=(rnd()<.5?-1:1)*r(.7,1)}},
-  {id:'chigire',n:'ちぎれ大根',t:'B',w:60,g:d=>{d.broken=true;d.len*=.5}},
-  {id:'happa',n:'葉っぱだけ',t:'B',w:30,g:d=>{d.leafOnly=true;d.len=.3;d.thick=.15}},
-  {id:'shinabi',n:'しなびた大根',t:'B',w:30,g:(d,r)=>{d.wrinkle=true;d.dense=r(.65,.75);d.skin=0xd9c9a0;d.droop=true}},
-  {id:'shogoin',n:'聖護院大根',t:'R',w:50,g:(d,r)=>{d.len=r(1.25,1.5);d.thick=r(.62,.78);d.shape='round';d.bend*=.2}},
-  {id:'beni',n:'紅大根',t:'R',w:40,g:d=>{d.skin=0xd8364a;d.neck=.25}},
-  {id:'murasaki',n:'紫大根',t:'R',w:35,g:d=>{d.skin=0x7d3fa0;d.neck=.2}},
-  {id:'futamata',n:'二股大根',t:'R',w:40,g:d=>{d.legs=2}},
-  {id:'mojya',n:'もじゃもじゃ大根',t:'R',w:30,g:d=>{d.roots=45}},
-  {id:'nejire',n:'ねじれ大根',t:'R',w:30,g:(d,r)=>{d.twist=r(.1,.17)}},
-  {id:'kobu',n:'こぶ大根',t:'R',w:25,g:d=>{d.bumps=true}},
-  {id:'futago',n:'双子大根',t:'R',w:22,g:d=>{d.twin=true;d.wide=1.45}},
-  {id:'buchi',n:'ぶち大根',t:'R',w:25,g:d=>{d.pattern='spots'}},
-  {id:'shima',n:'しましま大根',t:'R',w:25,g:d=>{d.pattern='stripes'}},
-  {id:'kouhaku',n:'紅白大根',t:'R',w:22,g:d=>{d.pattern='kouhaku';d.luck=.12}},
-  {id:'yukishita',n:'雪下大根',t:'R',w:22,g:d=>{d.snow=true;d.neck=.3}},
-  {id:'ooba',n:'大葉っぱ大根',t:'R',w:22,g:d=>{d.bigLeaf=true}},
-  {id:'kuro',n:'黒大根',t:'SR',w:15,g:(d,r)=>{d.skin=0x2c2622;d.dense=r(1.15,1.3);d.neck=0}},
-  {id:'moriguchi',n:'守口大根',t:'SR',w:15,g:(d,r)=>{d.len=r(3.6,4.3);d.thick=r(.24,.32);d.shape='taper';d.neck=.15;d.root=.6}},
-  {id:'sakurajima',n:'桜島大根',t:'SR',w:12,g:(d,r)=>{d.len=r(1.4,1.75);d.thick=r(.82,1);d.shape='round';d.bend*=.2}},
-  {id:'hana',n:'花咲き大根',t:'SR',w:12,g:d=>{d.flower=true}},
-  {id:'ojisan',n:'おじさん大根',t:'SR',w:10,g:d=>{d.mustache=true}},
-  {id:'megane',n:'メガネ大根',t:'SR',w:10,g:d=>{d.glasses=true}},
-  {id:'mawashi',n:'まわし大根',t:'SR',w:10,g:d=>{d.mawashi=0x2b3a67;d.root=.3}},
-  {id:'chonmage',n:'ちょんまげ大根',t:'SR',w:9,g:d=>{d.mage=true;d.atk=1.1}},
-  {id:'yakou',n:'夜光大根',t:'SR',w:9,g:d=>{d.glow=0x29d3c4;d.skin=0xc8fff6;d.neck=0}},
-  {id:'radish',n:'ラディッシュ',t:'SR',w:15,g:(d,r)=>{d.len=r(.95,1.2);d.thick=r(.46,.56);d.shape='round';d.skin=0xd62c4a;d.tip=0xfff6ee;d.neck=0}},
-  {id:'mitsumata',n:'三股大根',t:'SSR',w:5,g:d=>{d.legs=3}},
-  {id:'ougon',n:'黄金大根',t:'SSR',w:5,g:(d,r)=>{d.gold=true;d.dense=r(1.25,1.4)}},
-  {id:'ningen',n:'大根人間',t:'SSR',w:3,g:d=>{d.legs=2;d.arms=true}},
-  {id:'niji',n:'虹色大根',t:'SSR',w:2,g:d=>{d.rainbow=true}},
-  {id:'yokozuna',n:'横綱大根',t:'SSR',w:2,g:(d,r)=>{d.mawashi=0x5a2a7a;d.tsuna=true;d.mage=true;d.root=.5;d.atk=1.15;d.thick=r(.58,.7)}},
-  {id:'uchu',n:'宇宙大根',t:'SSR',w:2,g:d=>{d.pattern='stars';d.skin=0x1b2350;d.glow=0x26306e;d.neck=0;d.luck=.2}},
-  {id:'suisho',n:'水晶大根',t:'SSR',w:2,g:(d,r)=>{d.crystal=true;d.dense=r(1.3,1.45)}},
-  {id:'oni',n:'鬼大根',t:'SSR',w:2,g:d=>{d.skin=0xc8322a;d.horns=true;d.angry=true;d.neck=0;d.atk=1.2}}];
-const VBY=Object.fromEntries(VARIETIES.map(v=>[v.id,v])), VW=VARIETIES.reduce((a,v)=>a+v.w,0);
-const vOf=d=>VBY[d.v]||VBY.aokubi;
-/* key を渡すとその文字列で毎回同じ大根になる（今日の横綱用） */
-function roll(key,noJunk){
-  const rnd=key?seeded(hashStr('大根:'+key)):Math.random, r=(a,b)=>a+rnd()*(b-a);
-  let v;do{let x=rnd()*VW;v=VARIETIES.find(q=>(x-=q.w)<0)||VARIETIES[0]}while(noJunk&&v.id==='happa');
-  const d={v:v.id,len:r(1.5,3.2),thick:r(.32,.7),bend:Math.pow(rnd(),2)*(rnd()<.5?-1:1),dense:r(.85,1.15),tint:rnd(),legs:0,neck:.85,shape:'base'};
-  v.g(d,r,rnd);
-  d.fork=d.legs>=2;
-  d.kg=d.len*d.thick*d.thick*1.5*d.dense*(d.legs?1+.06*d.legs:1)*(d.shape==='round'?.8:1)*(d.twin?1.7:1);
-  d.seed=rnd()*1e9|0;
-  d.name=SH1[rnd()*SH1.length|0]+SH2[rnd()*SH2.length|0];
-  return d;
-}
+import {hashStr,seeded,SH1,SH2,TIER,VARIETIES,VBY,VW,vOf,roll} from './daikon.js';
 function tube(h,rad,off,m,parent,col){
   const g=new THREE.CylinderGeometry(1,1,h,28,30,false), p=g.attributes.position, cs=col&&new Float32Array(p.count*3), c=new THREE.Color();
   for(let i=0;i<p.count;i++){
@@ -390,17 +325,52 @@ function stats(d){
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const store={get(k,v){try{const x=localStorage.getItem('yasai.'+k);return x==null?v:JSON.parse(x)}catch(e){return v}},set(k,v){try{localStorage.setItem('yasai.'+k,JSON.stringify(v))}catch(e){}}};
 function rarity(d){const[t,c]=TIER[vOf(d).t];return t?`<span class="rare ${c}">${t}</span>`:''}
+/* ---- サーバー（Cloudflare）：つながればサーバーに保存。つながらなければ端末だけで遊ぶ ---- */
+let online=false, srvGacha=null, lastPull=null;
+async function api(method,path,body){
+  const r=await fetch(path,{method,headers:{'content-type':'application/json',authorization:'Bearer '+store.get('token','')},body:body?JSON.stringify(body):undefined});
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok)throw Object.assign(new Error(j.error||'http'),{code:j.error,status:r.status});return j;
+}
+function applyState(s){store.set('box',s.box);store.set('active',s.active);store.set('team',s.team);store.set('hiryo',s.hiryo);store.set('dex2',s.dex);store.set('bz',s.bz);store.set('daily',s.daily);srvGacha=s.gacha}
+async function connect(){
+  try{
+    const h=await fetch('/api/health',{signal:AbortSignal.timeout(2500)});if(!h.ok||!(await h.json()).ok)return false;
+    if(!store.get('token',null))store.set('token',(await api('POST','/api/register')).token);
+    try{applyState(await api('GET','/api/state'))}
+    catch(e){if(e.status!==401)throw e;store.set('token',(await api('POST','/api/register')).token);applyState(await api('GET','/api/state'))}
+    online=true;return true;
+  }catch(e){return false}
+}
+/* 失敗してもゲームは止めない（次に状態を読み直したときにそろう） */
+function sync(path,body){if(online)api('POST',path,body).catch(e=>console.warn('sync',path,e.code))}
+async function refresh(){if(online)try{applyState(await api('GET','/api/state'))}catch(e){}}
+/* 機種変更：古い端末でコードを発行し、新しい端末で入力する */
+function transferUI(){
+  share$.innerHTML=`<div class="wrap"><p style="font-weight:bold">機種変更（引き継ぎ）</p>
+    <p style="text-align:left">【いまの端末】コードを発行して、新しい端末で入力してね（24時間有効）</p><div class="sbtns"><button id="trIssue">引き継ぎコードを発行</button></div><p id="trCode" style="font:900 28px monospace;letter-spacing:.1em"></p>
+    <p style="text-align:left">【新しい端末】前の端末で発行したコードを入力（この端末のデータは前の端末のものに置き換わります）</p>
+    <form id="trForm"><input id="trIn" maxlength="10" autocomplete="off" placeholder="例：ABCD2345" style="font:bold 20px monospace;width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:2px solid #d9cfbb;margin-bottom:8px;text-transform:uppercase"><div class="sbtns"><button class="main" type="submit">この端末に引き継ぐ</button><button type="button" id="closeShare">閉じる</button></div></form><p id="trMsg"></p></div>`;
+  share$.hidden=false;share$.querySelector('#closeShare').onclick=()=>share$.hidden=true;
+  share$.querySelector('#trIssue').onclick=async()=>{try{share$.querySelector('#trCode').textContent=(await api('POST','/api/transfer/issue')).code}catch(e){netError(e)}};
+  share$.querySelector('#trForm').onsubmit=async e=>{e.preventDefault();const m=share$.querySelector('#trMsg');
+    try{const r=await api('POST','/api/transfer/redeem',{code:share$.querySelector('#trIn').value});store.set('token',r.token);await refresh();share$.hidden=true;menu()}
+    catch(err){m.textContent=err.code==='bad_code'?'コードが違うか、期限が切れています':'通信できませんでした'}};
+}
+function netError(e){share$.innerHTML=`<div class="wrap"><p>通信できませんでした（${esc(e.code||e.message)}）。電波のよい所でもう一度試してね</p><div class="sbtns"><button id="closeShare">閉じる</button></div></div>`;share$.hidden=false;share$.querySelector('#closeShare').onclick=()=>share$.hidden=true}
 /* ---- 手持ち：抜いた大根をためておき、戦う子を選べる ---- */
 const BOX_MAX=30, POS=['先鋒','次鋒','中堅','副将','大将'];
 const box=()=>store.get('box',[]), saveBox=b=>store.set('box',b);
 function activeD(){const b=box(),id=store.get('active',null);return b.find(d=>d.uid===id)||b[0]||null}
-function setActive(uid){store.set('active',uid)}
+function setActive(uid){store.set('active',uid);sync('/api/active',{uid})}
+function setTeam(t){store.set('team',t);sync('/api/team',{uids:t})}
 function addBox(d){const b=box();if(b.length>=BOX_MAX)return false;d.uid=d.uid||Date.now().toString(36)+Math.random().toString(36).slice(2,7);d.w=d.w||0;d.l=d.l||0;d.at=Date.now();b.push(d);saveBox(b);if(!store.get('active',null))setActive(d.uid);return true}
 /* 肥料：手持ちから畑に返すと肥料になる。肥料10で1回抜ける */
 const HIRYO={B:1,N:1,R:3,SR:8,SSR:20}, HIRYO_PULL=10;
 const hiryo=()=>store.get('hiryo',0), addHiryo=n=>store.set('hiryo',hiryo()+n);
-function release(uids){const b=box(),act=store.get('active',null);let got=0;const keep=b.filter(d=>{if(uids.includes(d.uid)&&d.uid!==act){got+=HIRYO[vOf(d).t];return false}return true});saveBox(keep);store.set('team',store.get('team',[]).map(u=>uids.includes(u)?null:u));addHiryo(got);return got}
-function recordBout(d,win){const b=box(),e=b.find(x=>x.uid===d.uid);if(!e)return;win?e.w++:e.l++;saveBox(b);d.w=e.w;d.l=e.l}
+function release(uids){sync('/api/release',{uids});const b=box(),act=store.get('active',null);let got=0;const keep=b.filter(d=>{if(uids.includes(d.uid)&&d.uid!==act){got+=HIRYO[vOf(d).t];return false}return true});saveBox(keep);store.set('team',store.get('team',[]).map(u=>uids.includes(u)?null:u));addHiryo(got);return got}
+function compostPending(){if(online)api('POST','/api/pending',{action:'compost'}).then(r=>applyState(r.state)).catch(()=>{});else addHiryo(HIRYO[vOf(swapNew).t])}
+function recordBout(d,win){sync('/api/result',{uid:d.uid,win,mode,rank:mode==='banzuke'?bzI:undefined,day:today()});const b=box(),e=b.find(x=>x.uid===d.uid);if(!e)return;win?e.w++:e.l++;saveBox(b);d.w=e.w;d.l=e.l}
 const TORDER={SSR:0,SR:1,R:2,N:3,B:4};
 function sortedBox(by){const b=box();return by==='rare'?b.sort((x,y)=>TORDER[vOf(x).t]-TORDER[vOf(y).t]||y.kg-x.kg):by==='kg'?b.sort((x,y)=>y.kg-x.kg):b.sort((x,y)=>(y.at||0)-(x.at||0))}
 function addDex(d){
@@ -422,20 +392,23 @@ function dailyRival(){
    いまは端末保存。サーバー導入後はサーバー側で数える */
 const PULLS_PER_DAY=5, AD_BONUS=3, ADS_PER_DAY=5;
 function gacha(){const g=store.get('gacha',{});if(g.day!==today())return{day:today(),used:0,bonus:0,ads:0};return g}
-const pullsLeft=()=>{const g=gacha();return PULLS_PER_DAY+g.bonus-g.used};
-function tryPull(fn){
-  if(pullsLeft()<=0)return outOfPulls(fn);
-  const g=gacha();g.used++;store.set('gacha',g);fn();
+const pullsLeft=()=>{if(online&&srvGacha)return srvGacha.left;const g=gacha();return PULLS_PER_DAY+g.bonus-g.used};
+/* fn(大根) を呼ぶ。サーバーにつながっていればサーバーで抽選する */
+async function tryPull(fn,opt){
+  if(!online){if(!opt&&pullsLeft()<=0)return outOfPulls(fn);if(opt&&opt.hiryo)addHiryo(-HIRYO_PULL);else{const g=gacha();g.used++;store.set('gacha',g)}lastPull=null;return fn(null)}
+  if(!opt&&pullsLeft()<=0)return outOfPulls(fn);
+  try{lastPull=await api('POST','/api/pull',opt||{});applyState(lastPull.state);fn(lastPull.daikon)}
+  catch(e){if(e.code==='no_pulls'){await refresh();outOfPulls(fn)}else netError(e)}
 }
 function outOfPulls(fn){
-  const g=gacha(), canAd=g.ads<ADS_PER_DAY;
+  const g=online&&srvGacha?{ads:srvGacha.ads}:gacha(), canAd=g.ads<(online&&srvGacha?srvGacha.adsMax:ADS_PER_DAY);
   share$.innerHTML=`<div class="wrap"><p style="font-size:17px;font-weight:bold">今日はもう抜けません</p><p>畑は毎日0時に回復します（1日${PULLS_PER_DAY}回）</p><div class="sbtns" style="flex-direction:column">`
    +(canAd?`<button class="main" id="adBtn">▶ 広告を見て ＋${AD_BONUS}回<small style="display:block;font-size:11px;font-weight:normal">今日あと${ADS_PER_DAY-g.ads}回まで</small></button>`:'<p>今日の広告ボーナスは使い切りました</p>')
    +(hiryo()>=HIRYO_PULL?`<button id="hiBtn">🌿 肥料${HIRYO_PULL}で1回抜く（いま${hiryo()}）</button>`:`<p style="font-size:12px">肥料が${HIRYO_PULL}たまると1回抜けます（いま${hiryo()}）</p>`)
    +`<button disabled>回数パックを買う（準備中）</button><button id="closeShare">あとで</button></div></div>`;
   share$.hidden=false;share$.querySelector('#closeShare').onclick=()=>share$.hidden=true;
-  const hb=share$.querySelector('#hiBtn');if(hb)hb.onclick=()=>{addHiryo(-HIRYO_PULL);share$.hidden=true;fn()};
-  if(canAd)share$.querySelector('#adBtn').onclick=()=>watchAd(()=>{const g=gacha();g.ads++;g.bonus+=AD_BONUS;store.set('gacha',g);share$.hidden=true;tryPull(fn)});
+  const hb=share$.querySelector('#hiBtn');if(hb)hb.onclick=()=>{share$.hidden=true;tryPull(fn,{hiryo:true})};
+  if(canAd)share$.querySelector('#adBtn').onclick=()=>watchAd(async()=>{share$.hidden=true;if(online){try{srvGacha=(await api('POST','/api/ad')).gacha}catch(e){return netError(e)}}else{const g=gacha();g.ads++;g.bonus+=AD_BONUS;store.set('gacha',g)}tryPull(fn)});
 }
 /* 広告の仮実装：本番はここを広告SDK（H5 Games Ads / AdMob のリワード広告）に差し替える */
 function watchAd(done){
@@ -469,13 +442,13 @@ function menu(view){
      +(pk?pcard(pk,'',pk.uid===act?'出場中':'選択中',actBtns):swapNew?'':`<p class="spec">タップで、戦う子の交代や、肥料にする（肥料${HIRYO_PULL}で1回抜ける）ができます</p>`)
      +(!swapNew&&junk.length?`<div class="tools" style="display:flex;margin-bottom:8px"><button data-a="bulk" style="flex:1;padding:10px;font-size:13px">ふつう・ざんねん ${junk.length}体をまとめて肥料に（+${junk.reduce((a,d)=>a+HIRYO[vOf(d).t],0)}）</button></div>`:'')
      +sortbar+`<div class="dex">${b.map(d=>cell(d,d.uid===act?'on':d.uid===boxPick?'pick':'')).join('')}</div></div>`;
-    m.querySelector('[data-a=back]').onclick=()=>{if(swapNew){addHiryo(HIRYO[vOf(swapNew).t]);swapNew=null}boxPick=null;menu()};bindSort('box');
+    m.querySelector('[data-a=back]').onclick=()=>{if(swapNew){compostPending();swapNew=null}boxPick=null;menu()};bindSort('box');
     m.querySelectorAll('[data-uid]').forEach(e=>e.onclick=()=>{boxPick=e.dataset.uid;again('box')});
     const q=a=>m.querySelector(`[data-a=${a}]`);
     if(q('use'))q('use').onclick=()=>{setActive(pk.uid);boxPick=null;again('box')};
     if(q('free'))q('free').onclick=e=>{const t=e.currentTarget;if(t.dataset.ok){release([pk.uid]);boxPick=null;again('box')}else{t.dataset.ok=1;t.textContent='本当に肥料にする？'}};
-    if(q('swap'))q('swap').onclick=()=>{release([pk.uid]);addBox(swapNew);swapNew=null;boxPick=null;again('box')};
-    if(q('swapcancel'))q('swapcancel').onclick=()=>{addHiryo(HIRYO[vOf(swapNew).t]);swapNew=null;again('box')};
+    if(q('swap'))q('swap').onclick=async()=>{if(online){try{applyState((await api('POST','/api/pending',{action:'swap',release:pk.uid})).state)}catch(e){return netError(e)}}else{release([pk.uid]);addBox(swapNew)}swapNew=null;boxPick=null;again('box')};
+    if(q('swapcancel'))q('swapcancel').onclick=()=>{compostPending();swapNew=null;again('box')};
     if(q('bulk'))q('bulk').onclick=e=>{const t=e.currentTarget;if(t.dataset.ok){release(junk.map(d=>d.uid));again('box')}else{t.dataset.ok=1;t.textContent=`本当に${junk.length}体を肥料にする？`}};
     return;
   }
@@ -490,8 +463,8 @@ function menu(view){
      +`<div class="modes" style="margin-bottom:10px"><button data-a="tgo" style="background:#7a2a8c;grid-column:1/-1" ${ready?'':'disabled'}>団体戦 開始！<small>${ready?'5人そろった':'あと'+team.filter(u=>!u).length+'人'}</small></button></div>`
      +sortbar+`<div class="dex">${b.map(d=>cell(d,team.includes(d.uid)?'on':'')).join('')}</div></div>`;
     m.querySelector('[data-a=back]').onclick=()=>menu();bindSort('team');
-    m.querySelectorAll('[data-slot]').forEach(e=>e.onclick=()=>{const i=+e.dataset.slot;if(teamSel===i&&team[i]){team[i]=null;store.set('team',team)}teamSel=i;again('team')});
-    m.querySelectorAll('[data-uid]').forEach(e=>e.onclick=()=>{const u=e.dataset.uid,at=team.indexOf(u);if(at>=0)team[at]=null;team[teamSel]=u;store.set('team',team);const nx=team.indexOf(null);if(nx>=0)teamSel=nx;again('team')});
+    m.querySelectorAll('[data-slot]').forEach(e=>e.onclick=()=>{const i=+e.dataset.slot;if(teamSel===i&&team[i]){team[i]=null;setTeam(team)}teamSel=i;again('team')});
+    m.querySelectorAll('[data-uid]').forEach(e=>e.onclick=()=>{const u=e.dataset.uid,at=team.indexOf(u);if(at>=0)team[at]=null;team[teamSel]=u;setTeam(team);const nx=team.indexOf(null);if(nx>=0)teamSel=nx;again('team')});
     const go=m.querySelector('[data-a=tgo]');if(go)go.onclick=()=>startTeam(team.map(u=>byId[u]));
     return;
   }
@@ -501,17 +474,18 @@ function menu(view){
    +pcard(mine,'',`自分（${mine.w||0}勝${mine.l||0}敗）`,`<button data-a="field">🌱 畑で抜く（あと${Math.max(0,pullsLeft())}回）</button><button data-a="box">🎒 手持ち ${bl}/${BOX_MAX}</button>`)
    +`<section class="pc foe hide"><div class="who"><span>相手</span><span>？？？</span></div><div class="body"><div class="q">？</div><div class="spec" style="text-align:left;font-size:13px">誰が出てくるかは、土俵に上がるまでのお楽しみ。<br>レアな相手ほど手ごわい。</div></div><div class="tools"><span style="align-self:center;font-size:13px;color:#8a7c68">CPUの強さ</span><div class="seg">`+['弱','普','強'].map((t,i)=>`<button data-l="${i}" aria-pressed="${i===level}" class="${i===level?'sel':''}">${t}</button>`).join('')+'</div></div></section>'
    +'<div class="stages">'+STAGES.map((t,i)=>`<button data-s="${i}" aria-pressed="${i===stage}" class="${i===stage?'sel':''}">${t.name}<small>${t.note}</small></button>`).join('')+'</div>'
-   +`<div class="modes"><button data-a="vs" style="background:#d9582b">VS CPU<small>誰が出るかお楽しみの1番勝負</small></button><button data-a="banzuke" style="background:#3f8f3a">番付チャレンジ<small>序ノ口→横綱の10番。最高位：${(b=>b>=0?RANKS[b]:'まだなし')(store.get('bz',{best:-1}).best)}${store.get('bz',{}).clears?`・横綱撃破${store.get('bz',{}).clears}回`:''}</small></button><button data-a="team" style="background:#7a2a8c" ${bl<5?'disabled':''}>団体戦<small>${bl<5?`手持ちが5体で解放（あと${5-bl}体）`:'先鋒〜大将の5人で勝負'}</small></button><button data-a="dex" style="background:#7a5030">野菜図鑑<small>${VARIETIES.filter(v=>store.get('dex2',{})[v.id]).length}/${VARIETIES.length} 種</small></button><button data-a="share" style="background:#3a7bd5;grid-column:1/-1">📸 大根を自慢<small>画像つきでシェア</small></button></div></div>`;
+   +`<div class="modes"><button data-a="vs" style="background:#d9582b">VS CPU<small>誰が出るかお楽しみの1番勝負</small></button><button data-a="banzuke" style="background:#3f8f3a">番付チャレンジ<small>序ノ口→横綱の10番。最高位：${(b=>b>=0?RANKS[b]:'まだなし')(store.get('bz',{best:-1}).best)}${store.get('bz',{}).clears?`・横綱撃破${store.get('bz',{}).clears}回`:''}</small></button><button data-a="team" style="background:#7a2a8c" ${bl<5?'disabled':''}>団体戦<small>${bl<5?`手持ちが5体で解放（あと${5-bl}体）`:'先鋒〜大将の5人で勝負'}</small></button><button data-a="dex" style="background:#7a5030">野菜図鑑<small>${VARIETIES.filter(v=>store.get('dex2',{})[v.id]).length}/${VARIETIES.length} 種</small></button><button data-a="share" style="background:#3a7bd5;grid-column:1/-1">📸 大根を自慢<small>画像つきでシェア</small></button></div>${online?'<p class="spec" style="margin-top:12px"><button data-a="transfer" style="font-size:13px;padding:8px 14px">🔁 機種変更（引き継ぎ）</button></p>':'<p class="spec" style="margin-top:12px">この画面ではデータは端末だけに保存されます</p>'}</div>`;
   m.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{level=+b.dataset.l;again()});
   m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{stage=+b.dataset.s;again()});
   m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
     const a=b.dataset.a;
-    if(a==='field')tryPull(()=>field());
+    if(a==='field')tryPull(d=>field(false,d));
     else if(a==='box'){boxPick=null;menu('box')}
     else if(a==='team'){teamSel=0;menu('team')}
     else if(a==='dex')menu('dex');
     else if(a==='share')shareVeg(mine);
     else if(a==='banzuke')startBanzuke();
+    else if(a==='transfer')transferUI();
     else if(a==='daily'){mode='daily';wins=0;stage=0;rival=dailyRival();battle()}
     else{mode=a;wins=0;rival=roll(null,true);battle()}
   });
@@ -551,8 +525,8 @@ let slowHit=0, dodges=0, tachi=false, tachiT=0, msgT=0, simLv=1, intro='', state
 const msg=t=>$('#msg').textContent=t;
 function buttons(list){const b=$('#btns');b.innerHTML='';for(const[t,f,c]of list){const x=document.createElement('button');x.textContent=t;x.className=c||'';x.onclick=f;b.appendChild(x)}return b}
 function clear(){$('#menu').hidden=true;$('#reveal').hidden=true;revealing=false;crowdHype=0;$('#cutin').hidden=true;fx$.innerHTML='';onos.length=0;evs.length=0;zoomKick=0;$('#crit').hidden=true;slowHit=0;$('#hp').hidden=true;$('#kimarite').hidden=true;slow=0;for(const f of[me,foe])if(f)scene.remove(f.o);me=foe=null;if(buried){scene.remove(buried);buried=null}dirt.forEach(p=>scene.remove(p.m));dirt=[];arrow.visible=false;drag=null}
-function field(first){
-  clear();state='field';pull=0;holding=false;mine=roll(null,!!first);soil.visible=true;showStage(false);$('#card').hidden=true;$('#meter').hidden=false;
+function field(first,preset){
+  clear();state='field';pull=0;holding=false;mine=preset||roll(null,!!first);soil.visible=true;showStage(false);$('#card').hidden=true;$('#meter').hidden=false;
   buried=build(mine);scene.add(buried);msg('下のボタンを長押しして抜こう');
   const b=buttons([['長押しで抜く',null,'main']]).firstChild;
   b.onpointerdown=ev=>{holding=true;b.setPointerCapture(ev.pointerId)};
@@ -573,19 +547,19 @@ function pop(torn){
   const big={SR:1,SSR:1}[vOf(mine).t];state='pop';popT=0;holding=false;if(!torn){shake=big?.6:.35;msg('すぽーん！')}burst(0,0,big?90:40);buttons([]);sfx('pop');
 }
 function got(){
-  const isNew=addDex(mine);state='got';card(isNew);if(mine.leafOnly)$('#card').innerHTML=`<h2>葉っぱだけ…${rarity(mine)}${isNew?'<span class="rare" style="background:#d9582b">図鑑NEW</span>':''}</h2><p>根っこは土の中に残ってしまった。この子では戦えない…</p>`;
+  const isNew=lastPull?lastPull.isNew:addDex(mine);state='got';card(isNew);if(mine.leafOnly)$('#card').innerHTML=`<h2>葉っぱだけ…${rarity(mine)}${isNew?'<span class="rare" style="background:#d9582b">図鑑NEW</span>':''}</h2><p>根っこは土の中に残ってしまった。この子では戦えない…</p>`;
   const v=vOf(mine);
   msg({ougon:'ひ、光ってる！！！',niji:'に、虹色！？',ningen:'…手がある！？',mitsumata:'足が3本ある！！',futamata:'足がある！！',sakurajima:'でっっか！',radish:'これ大根…？',ojisan:'おじさん…？',hana:'花が咲いてる！',kuro:'まっくろ！',moriguchi:'な、長い…！',chigire:'ちぎれた…',happa:'葉っぱだけ…'}[v.id]||'抜けた！');
   if(v.t==='SR'||v.t==='SSR')sfx('win');else if(v.t==='B')sfx('lose');
-  const again=[`抜き直す（残り${Math.max(0,pullsLeft())}）`,()=>tryPull(()=>field())];
+  const again=[`抜き直す（残り${Math.max(0,pullsLeft())}）`,()=>tryPull(d=>field(false,d))];
   /* 葉っぱだけは戦えない */
   const back=activeD()?[['準備画面へ',()=>menu()]]:[];
   if(mine.leafOnly){buttons([[again[0],again[1],'main']].concat(back));return}
-  if(box().length>=BOX_MAX){
+  if(lastPull?lastPull.pending:box().length>=BOX_MAX){
     /* 手持ちが満杯：この子を肥料にするか、手持ちの誰かと入れ替える */
     const h=HIRYO[v.t];msg(`手持ちがいっぱい（${BOX_MAX}体）！`);
-    buttons([['手持ちと入れ替える',()=>{swapNew=mine;boxPick=null;menu('box')},'main'],[`肥料にする（+${h}）`,()=>{addHiryo(h);msg(`肥料 +${h}（いま${hiryo()}）`);buttons([again].concat(back))}],again]);return}
-  addBox(mine);
+    buttons([['手持ちと入れ替える',()=>{swapNew=mine;boxPick=null;menu('box')},'main'],[`肥料にする（+${h}）`,async()=>{if(online){try{applyState((await api('POST','/api/pending',{action:'compost'})).state)}catch(e){return netError(e)}}else addHiryo(h);msg(`肥料 +${h}（いま${hiryo()}）`);buttons([again].concat(back))}],again]);return}
+  if(!lastPull)addBox(mine);
   buttons([['この子で戦う',()=>{setActive(mine.uid);menu()},'main'],again,['📸 自慢',()=>shareVeg(mine)]].concat(back.length?[['手持ちに入れて戻る',()=>menu()]]:[]));
 }
 function fighter(d,x,z){
@@ -1206,9 +1180,16 @@ function tick(now){
 ground.position.y=-3.9;ground.scale.y=1;
 const bed=mesh(new THREE.CylinderGeometry(30,30,3.2,48),mat(0x9cc46a));bed.position.y=-2.3;bed.castShadow=false;
 {const old=store.get('mine',null);if(!box().length&&old&&old.v)addBox(old)}
-mine=activeD();if(mine)menu();else field(true);requestAnimationFrame(tick);window.__ok=true;if(store.get('lowq',false))setLowQ(true);
+state='loading';requestAnimationFrame(tick);
+msg('読み込み中…');
+connect().then(async ok=>{
+  mine=activeD();if(mine)return menu();
+  /* はじめての1本（サーバーでは無料・必ず戦える大根） */
+  if(ok){try{lastPull=await api('POST','/api/pull',{});applyState(lastPull.state);return field(false,lastPull.daikon)}catch(e){}}
+  lastPull=null;field(true);
+});window.__ok=true;if(store.get('lowq',false))setLowQ(true);
 /* 動作確認用：ローカルファイルで開いたときだけ内部の変数に触れられるようにする */
-if(location.protocol==='file:')window.G=new Proxy({},{has:(_,k)=>{try{eval(k);return true}catch(e){return false}},get:(_,k)=>k===Symbol.unscopables?undefined:eval(k),set:(_,k,v)=>{eval(k+'=v');return true}});
+if(location.protocol==='file:'||location.hostname==='127.0.0.1')window.G=new Proxy({},{has:(_,k)=>{try{eval(k);return true}catch(e){return false}},get:(_,k)=>k===Symbol.unscopables?undefined:eval(k),set:(_,k,v)=>{eval(k+'=v');return true}});
 </script>
 <noscript>JavaScriptを有効にしてください</noscript>
 </body>

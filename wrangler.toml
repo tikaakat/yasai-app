@@ -1,0 +1,15 @@
+# 野菜相撲 大根の陣：Cloudflare Workers の設定
+name = "yasai-sumo"
+main = "server/worker.js"
+compatibility_date = "2024-11-01"
+
+# ゲーム本体（public/ の中身）をそのまま配信する。/api/* だけ worker.js が処理する
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# データベース。初回は `npx wrangler d1 create yasai-sumo` で作り、表示された database_id をここに書く
+[[d1_databases]]
+binding = "DB"
+database_name = "yasai-sumo"
+database_id = "00000000-0000-0000-0000-000000000000"
