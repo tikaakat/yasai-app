@@ -170,11 +170,19 @@ const OPEN = new Set(['POST /api/register', 'POST /api/transfer/redeem']);
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    /* 広告サービスが読む ads.txt（広告ID を設定したときだけ） */
+    if (url.pathname === '/ads.txt') {
+      const c = env.ADSENSE_CLIENT || '';
+      if (!/^ca-pub-\d+$/.test(c)) return new Response('not found', {status: 404});
+      return new Response(`google.com, ${c.slice(3)}, DIRECT, f08c47fec0942fa0\n`, {headers: {'content-type': 'text/plain'}});
+    }
     if (!url.pathname.startsWith('/api/')) {
       /* ゲーム本体（public/ を組み込んだもの）を返す */
       const f = STATIC[url.pathname === '/' ? '/index.html' : url.pathname];
       if (!f) return new Response('not found', {status: 404});
-      return new Response(f.body, {headers: {'content-type': f.type, 'cache-control': 'public, max-age=60'}});
+      /* 画像は base64 で組み込んであるので戻す。HTML の %ORIGIN% は公開先のURLに置き換える（シェア用の画像URL） */
+      const body = f.b64 ? Uint8Array.from(atob(f.b64), c => c.charCodeAt(0)) : f.body.replaceAll('%ORIGIN%', url.origin).replaceAll('%ADSENSE_CLIENT%', env.ADSENSE_CLIENT || '');
+      return new Response(body, {headers: {'content-type': f.type, 'cache-control': f.b64 ? 'public, max-age=86400' : 'public, max-age=60'}});
     }
     if (url.pathname === '/api/health') return json({ok: true});
     const key = `${req.method} ${url.pathname}`, h = routes[key];
