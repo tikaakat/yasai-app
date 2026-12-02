@@ -3,13 +3,13 @@ name = "yasai-sumo"
 main = "server/worker.js"
 compatibility_date = "2024-11-01"
 
-# ゲーム本体（public/ の中身）をそのまま配信する。/api/* だけ worker.js が処理する
-[assets]
-directory = "./public"
-binding = "ASSETS"
+# ゲーム本体（public/ の中身）は、公開や dev のたびに worker に組み込む
+[build]
+command = "node server/build-static.mjs"
+watch_dir = "public"
 
-# データベース。初回は `npx wrangler d1 create yasai-sumo` で作り、表示された database_id をここに書く
+# データベース（Cloudflare D1・アジア太平洋）
 [[d1_databases]]
 binding = "DB"
 database_name = "yasai-sumo"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "28423d7a-c1ef-44ee-8e18-79eaee5a5609"

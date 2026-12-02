@@ -2,6 +2,8 @@
 
 ゲーム本体（`public/`）と API（`server/worker.js`）を、1つの Cloudflare Workers として公開します。データは D1（データベース）に保存します。
 
+**公開済み：https://yasai-sumo.tg728-de.workers.dev**（D1 はアジア太平洋リージョン）
+
 ## 構成
 
 | 場所 | 役割 |
@@ -10,13 +12,14 @@
 | `public/daikon.js` | 品種データと抽選（ゲームとサーバーで共通） |
 | `server/worker.js` | API（抜く・手持ち・勝敗・広告ボーナス・引き継ぎ） |
 | `server/schema.sql` | データベースのテーブル定義 |
+| `server/build-static.mjs` | `public/` のファイルを Worker に組み込む（公開・dev のたびに自動実行） |
 | `wrangler.toml` | Cloudflare の設定 |
 
 - 抜く（ガチャ）の抽選と回数は、サーバーで管理します。端末のデータを書き換えても増やせません。
 - ログインはありません。最初に端末ごとの合言葉（トークン）を発行します。機種変更は、ゲーム内の「機種変更（引き継ぎ）」でコードを発行して移します。
 - サーバーにつながらない環境（ファイルを直接開いた場合など）では、これまでどおり端末だけで遊べます。
 
-## はじめての公開（1回だけ）
+## はじめての公開（済み。別アカウントに作り直すときだけ）
 
 [Node.js](https://nodejs.org/) が入ったパソコンで、リポジトリのフォルダで実行します。
 
@@ -32,10 +35,10 @@ npm install
 npx wrangler login
 ```
 
-3. データベースを作る
+3. データベースを作る（日本から近いアジア太平洋に作る）
 
 ```bash
-npx wrangler d1 create yasai-sumo
+npx wrangler d1 create yasai-sumo --location=apac
 ```
 
 表示された `database_id` を、`wrangler.toml` の `database_id = "..."` に書き換えます。
