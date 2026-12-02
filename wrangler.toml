@@ -3,6 +3,9 @@ name = "yasai-sumo"
 main = "server/worker.js"
 compatibility_date = "2024-11-01"
 
+# 公開先：dosukoi.spia-net.com（workers.dev でも見られる）
+routes = [{ pattern = "dosukoi.spia-net.com", custom_domain = true }]
+
 # ゲーム本体（public/ の中身）は、公開や dev のたびに worker に組み込む
 [build]
 command = "node server/build-static.mjs"
