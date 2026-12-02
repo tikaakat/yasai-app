@@ -1,0 +1,182 @@
+/* 野菜相撲 大根の陣：Cloudflare Workers のサーバー
+   - /api/* は JSON API。それ以外は public/ の静的ファイル（ゲーム本体）を返す
+   - 抜く（ガチャ）はサーバーで抽選し、回数もサーバーで数える
+   - ログインはなし。最初に端末ごとの合言葉（トークン）を発行し、機種変更は引き継ぎコードで移す */
+import {roll, vOf} from '../public/daikon.js';
+
+export const RULES = {BOX_MAX: 30, PULLS_PER_DAY: 5, AD_BONUS: 3, ADS_PER_DAY: 5, HIRYO_PULL: 10,
+  HIRYO: {B: 1, N: 1, R: 3, SR: 8, SSR: 20}};
+const {BOX_MAX, PULLS_PER_DAY, AD_BONUS, ADS_PER_DAY, HIRYO_PULL, HIRYO} = RULES;
+
+/* 日本時間の日付（毎日0時に抜く回数が回復する） */
+const jstDay = (t = Date.now()) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
+/* 予測されにくい乱数 */
+const rnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+const json = (body, status = 200) => new Response(JSON.stringify(body), {status, headers: {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'}});
+const fail = (status, error) => json({error}, status);
+async function sha256(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+const newToken = () => [...crypto.getRandomValues(new Uint8Array(24))].map(x => x.toString(16).padStart(2, '0')).join('');
+
+async function auth(req, db) {
+  const h = req.headers.get('authorization') || '';
+  const token = h.startsWith('Bearer ') ? h.slice(7) : '';
+  if (!token) return null;
+  return db.prepare('SELECT * FROM users WHERE token_hash=?').bind(await sha256(token)).first();
+}
+async function gachaRow(db, uid) {
+  const day = jstDay();
+  await db.prepare('INSERT OR IGNORE INTO gacha(user_id,day) VALUES(?,?)').bind(uid, day).run();
+  return db.prepare('SELECT * FROM gacha WHERE user_id=? AND day=?').bind(uid, day).first();
+}
+const left = g => PULLS_PER_DAY + g.bonus - g.used;
+
+async function state(db, u) {
+  const [{results: rows}, g] = await Promise.all([
+    db.prepare('SELECT uid,data,w,l,at FROM box WHERE user_id=? ORDER BY at').bind(u.id).all(),
+    gachaRow(db, u.id)]);
+  const box = rows.map(r => ({...JSON.parse(r.data), uid: r.uid, w: r.w, l: r.l, at: r.at}));
+  return {box, active: u.active, team: JSON.parse(u.team), hiryo: u.hiryo, dex: JSON.parse(u.dex), bz: JSON.parse(u.bz),
+    daily: JSON.parse(u.daily), pending: u.pending ? JSON.parse(u.pending) : null,
+    gacha: {left: left(g), ads: g.ads, adsMax: ADS_PER_DAY, day: g.day}, rules: RULES};
+}
+async function addToBox(db, u, d) {
+  const uid = crypto.randomUUID(), at = Date.now();
+  await db.prepare('INSERT INTO box(uid,user_id,data,at) VALUES(?,?,?,?)').bind(uid, u.id, JSON.stringify(d), at).run();
+  if (!u.active) await db.prepare('UPDATE users SET active=? WHERE id=?').bind(uid, u.id).run();
+  return {...d, uid, w: 0, l: 0, at};
+}
+const boxCount = async (db, u) => (await db.prepare('SELECT COUNT(*) n FROM box WHERE user_id=?').bind(u.id).first()).n;
+
+const routes = {
+  /* 新しい端末：アカウントと合言葉を作る */
+  async 'POST /api/register'(req, db) {
+    const id = crypto.randomUUID(), token = newToken();
+    await db.prepare('INSERT INTO users(id,token_hash,created_at) VALUES(?,?,?)').bind(id, await sha256(token), Date.now()).run();
+    return json({token});
+  },
+  async 'GET /api/state'(req, db, u) { return json(await state(db, u)) },
+
+  /* 抜く：回数（または肥料）を使ってサーバーで抽選する */
+  async 'POST /api/pull'(req, db, u, body) {
+    if (u.pending) return fail(409, 'pending');
+    const n = await boxCount(db, u), g = await gachaRow(db, u.id);
+    if (body.hiryo) {
+      if (u.hiryo < HIRYO_PULL) return fail(403, 'no_hiryo');
+      await db.prepare('UPDATE users SET hiryo=hiryo-? WHERE id=?').bind(HIRYO_PULL, u.id).run();
+    } else if (n > 0) {
+      /* 最初の1本は無料 */
+      if (left(g) <= 0) return fail(403, 'no_pulls');
+      await db.prepare('UPDATE gacha SET used=used+1 WHERE user_id=? AND day=?').bind(u.id, g.day).run();
+    }
+    const d = roll(null, n === 0, rnd);
+    const dex = JSON.parse(u.dex), id = vOf(d).id, e = dex[id] || {n: 0}, isNew = e.n === 0;
+    e.n++; if (!e.d || d.kg > e.d.kg) e.d = d; dex[id] = e;
+    await db.prepare('UPDATE users SET dex=? WHERE id=?').bind(JSON.stringify(dex), u.id).run();
+    let daikon = d, added = false, pending = false;
+    if (!d.leafOnly) {
+      if (n < BOX_MAX) { daikon = await addToBox(db, u, d); added = true }
+      else { await db.prepare('UPDATE users SET pending=? WHERE id=?').bind(JSON.stringify(d), u.id).run(); pending = true }
+    }
+    const s = await state(db, await db.prepare('SELECT * FROM users WHERE id=?').bind(u.id).first());
+    return json({daikon, added, pending, isNew, state: s});
+  },
+  /* 手持ち満杯で抜いた子：肥料にする／誰かと入れ替える */
+  async 'POST /api/pending'(req, db, u, body) {
+    if (!u.pending) return fail(409, 'no_pending');
+    const d = JSON.parse(u.pending);
+    if (body.action === 'swap') {
+      if (!body.release || body.release === u.active) return fail(400, 'bad_release');
+      const r = await db.prepare('SELECT data FROM box WHERE uid=? AND user_id=?').bind(body.release, u.id).first();
+      if (!r) return fail(404, 'not_found');
+      await db.prepare('DELETE FROM box WHERE uid=?').bind(body.release).run();
+      await db.prepare('UPDATE users SET hiryo=hiryo+?, pending=NULL, team=? WHERE id=?')
+        .bind(HIRYO[vOf(JSON.parse(r.data)).t], JSON.stringify(JSON.parse(u.team).map(x => x === body.release ? null : x)), u.id).run();
+      const added = await addToBox(db, u, d);
+      return json({daikon: added, state: await state(db, await db.prepare('SELECT * FROM users WHERE id=?').bind(u.id).first())});
+    }
+    await db.prepare('UPDATE users SET hiryo=hiryo+?, pending=NULL WHERE id=?').bind(HIRYO[vOf(d).t], u.id).run();
+    return json({state: await state(db, await db.prepare('SELECT * FROM users WHERE id=?').bind(u.id).first())});
+  },
+  async 'POST /api/active'(req, db, u, body) {
+    const r = await db.prepare('SELECT uid FROM box WHERE uid=? AND user_id=?').bind(body.uid, u.id).first();
+    if (!r) return fail(404, 'not_found');
+    await db.prepare('UPDATE users SET active=? WHERE id=?').bind(body.uid, u.id).run();
+    return json({ok: true});
+  },
+  /* 肥料にする（戦っている子は不可） */
+  async 'POST /api/release'(req, db, u, body) {
+    const uids = (body.uids || []).filter(x => x !== u.active).slice(0, BOX_MAX);
+    let got = 0;
+    for (const uid of uids) {
+      const r = await db.prepare('SELECT data FROM box WHERE uid=? AND user_id=?').bind(uid, u.id).first();
+      if (!r) continue;
+      got += HIRYO[vOf(JSON.parse(r.data)).t];
+      await db.prepare('DELETE FROM box WHERE uid=?').bind(uid).run();
+    }
+    const team = JSON.parse(u.team).map(x => uids.includes(x) ? null : x);
+    await db.prepare('UPDATE users SET hiryo=hiryo+?, team=? WHERE id=?').bind(got, JSON.stringify(team), u.id).run();
+    return json({hiryo: u.hiryo + got});
+  },
+  async 'POST /api/team'(req, db, u, body) {
+    const team = (body.uids || []).slice(0, 5).map(x => typeof x === 'string' ? x : null);
+    await db.prepare('UPDATE users SET team=? WHERE id=?').bind(JSON.stringify(team), u.id).run();
+    return json({ok: true});
+  },
+  /* 取組の結果：勝敗・番付・今日の横綱 */
+  async 'POST /api/result'(req, db, u, body) {
+    if (body.uid) await db.prepare(`UPDATE box SET ${body.win ? 'w=w+1' : 'l=l+1'} WHERE uid=? AND user_id=?`).bind(body.uid, u.id).run();
+    if (body.mode === 'banzuke' && Number.isInteger(body.rank) && body.rank >= 0 && body.rank <= 9 && body.win) {
+      const bz = JSON.parse(u.bz); bz.best = Math.max(bz.best, body.rank); if (body.rank === 9) bz.clears = (bz.clears || 0) + 1;
+      await db.prepare('UPDATE users SET bz=? WHERE id=?').bind(JSON.stringify(bz), u.id).run();
+    }
+    if (body.mode === 'daily' && body.win && typeof body.day === 'string' && body.day.length <= 12) {
+      const dl = JSON.parse(u.daily); dl[body.day] = true;
+      await db.prepare('UPDATE users SET daily=? WHERE id=?').bind(JSON.stringify(dl), u.id).run();
+    }
+    return json({ok: true});
+  },
+  /* 広告を見た：抜く回数＋3（1日の上限あり）。
+     本番では広告サービスの「見終わった」証明をここで確かめる（H5 Games Ads は証明がないので回数上限で守る） */
+  async 'POST /api/ad'(req, db, u) {
+    const g = await gachaRow(db, u.id);
+    if (g.ads >= ADS_PER_DAY) return fail(403, 'ad_limit');
+    await db.prepare('UPDATE gacha SET ads=ads+1, bonus=bonus+? WHERE user_id=? AND day=?').bind(AD_BONUS, u.id, g.day).run();
+    return json({gacha: {left: left(g) + AD_BONUS, ads: g.ads + 1, adsMax: ADS_PER_DAY, day: g.day}});
+  },
+  /* 機種変更：引き継ぎコードを発行（24時間有効）→ 新しい端末で入力 */
+  async 'POST /api/transfer/issue'(req, db, u) {
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.getRandomValues(new Uint8Array(8))].map(x => abc[x % abc.length]).join('');
+    await db.prepare('DELETE FROM transfer WHERE user_id=? OR expires<?').bind(u.id, Date.now()).run();
+    await db.prepare('INSERT INTO transfer(code,user_id,expires) VALUES(?,?,?)').bind(code, u.id, Date.now() + 864e5).run();
+    return json({code});
+  },
+  async 'POST /api/transfer/redeem'(req, db, u, body) {
+    const code = String(body.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const t = await db.prepare('SELECT * FROM transfer WHERE code=? AND expires>?').bind(code, Date.now()).first();
+    if (!t) return fail(404, 'bad_code');
+    /* 古い端末の合言葉は使えなくなる */
+    const token = newToken();
+    await db.prepare('UPDATE users SET token_hash=? WHERE id=?').bind(await sha256(token), t.user_id).run();
+    await db.prepare('DELETE FROM transfer WHERE code=?').bind(code).run();
+    return json({token});
+  },
+};
+const OPEN = new Set(['POST /api/register', 'POST /api/transfer/redeem']);
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    if (url.pathname === '/api/health') return json({ok: true});
+    const key = `${req.method} ${url.pathname}`, h = routes[key];
+    if (!h) return fail(404, 'not_found');
+    let body = {};
+    if (req.method === 'POST') { try { body = await req.json() } catch { body = {} } }
+    let u = null;
+    if (!OPEN.has(key)) { u = await auth(req, env.DB); if (!u) return fail(401, 'unauthorized') }
+    try { return await h(req, env.DB, u, body) } catch (e) { console.error(e); return fail(500, 'server_error') }
+  },
+};
