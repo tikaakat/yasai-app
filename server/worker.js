@@ -1,8 +1,9 @@
 /* 野菜相撲 大根の陣：Cloudflare Workers のサーバー
-   - /api/* は JSON API。それ以外は public/ の静的ファイル（ゲーム本体）を返す
+   - /api/* は JSON API。それ以外は public/ のファイル（ゲーム本体。build-static.mjs で組み込み）を返す
    - 抜く（ガチャ）はサーバーで抽選し、回数もサーバーで数える
    - ログインはなし。最初に端末ごとの合言葉（トークン）を発行し、機種変更は引き継ぎコードで移す */
 import {roll, vOf} from '../public/daikon.js';
+import STATIC from './static.gen.js';
 
 export const RULES = {BOX_MAX: 30, PULLS_PER_DAY: 5, AD_BONUS: 3, ADS_PER_DAY: 5, HIRYO_PULL: 10,
   HIRYO: {B: 1, N: 1, R: 3, SR: 8, SSR: 20}};
@@ -169,7 +170,12 @@ const OPEN = new Set(['POST /api/register', 'POST /api/transfer/redeem']);
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    if (!url.pathname.startsWith('/api/')) {
+      /* ゲーム本体（public/ を組み込んだもの）を返す */
+      const f = STATIC[url.pathname === '/' ? '/index.html' : url.pathname];
+      if (!f) return new Response('not found', {status: 404});
+      return new Response(f.body, {headers: {'content-type': f.type, 'cache-control': 'public, max-age=60'}});
+    }
     if (url.pathname === '/api/health') return json({ok: true});
     const key = `${req.method} ${url.pathname}`, h = routes[key];
     if (!h) return fail(404, 'not_found');
