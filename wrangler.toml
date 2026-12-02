@@ -6,6 +6,16 @@ compatibility_date = "2024-11-01"
 # 公開先：dosukoi.spia-net.com（workers.dev でも見られる）
 routes = [{ pattern = "dosukoi.spia-net.com", custom_domain = true }]
 
+# エラーや動作の記録を Cloudflare の管理画面（Workers → yasai-sumo → ログ）で見られるようにする
+[observability]
+enabled = true
+
+# 合言葉の発行（/api/register）は、同じ接続元から1分に5回まで
+[[ratelimits]]
+name = "REG_LIMIT"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }
+
 # ゲーム本体（public/ の中身）は、公開や dev のたびに worker に組み込む
 [build]
 command = "node server/build-static.mjs"
