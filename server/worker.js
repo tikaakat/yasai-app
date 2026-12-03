@@ -186,7 +186,10 @@ export default {
       const f = STATIC[url.pathname === '/' ? '/index.html' : url.pathname];
       if (!f) return new Response('not found', {status: 404});
       /* 画像は base64 で組み込んであるので戻す。HTML の %ORIGIN% は公開先のURLに置き換える（シェア用の画像URL） */
-      const body = f.b64 ? Uint8Array.from(atob(f.b64), c => c.charCodeAt(0)) : f.body.replaceAll('%ORIGIN%', url.origin).replaceAll('%ADSENSE_CLIENT%', env.ADSENSE_CLIENT || '');
+      const client = /^ca-pub-\d+$/.test(env.ADSENSE_CLIENT || '') ? env.ADSENSE_CLIENT : '';
+      /* 広告のコードは Google のヘルプどおり <head> に直接書く。?adtest=1 ならテストモード */
+      const adsHead = client ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}" crossorigin="anonymous"${url.searchParams.get('adtest') === '1' ? ' data-adbreak-test="on"' : ''}></script>\n<script>window.adsbygoogle = window.adsbygoogle || []; var adBreak = adConfig = function(o) {adsbygoogle.push(o);}</script>` : '';
+      const body = f.b64 ? Uint8Array.from(atob(f.b64), c => c.charCodeAt(0)) : f.body.replaceAll('%ORIGIN%', url.origin).replaceAll('%ADSENSE_CLIENT%', client).replace('<!--ADS_HEAD-->', adsHead);
       return new Response(body, {headers: {'content-type': f.type, 'cache-control': f.b64 ? 'public, max-age=86400' : 'public, max-age=60'}});
     }
     if (url.pathname === '/api/health') return json({ok: true});
