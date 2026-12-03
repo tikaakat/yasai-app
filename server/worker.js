@@ -29,8 +29,10 @@ async function auth(req, db) {
 }
 async function gachaRow(db, uid) {
   const day = jstDay();
-  await db.prepare('INSERT OR IGNORE INTO gacha(user_id,day) VALUES(?,?)').bind(uid, day).run();
-  return db.prepare('SELECT * FROM gacha WHERE user_id=? AND day=?').bind(uid, day).first();
+  const [, r] = await db.batch([
+    db.prepare('INSERT OR IGNORE INTO gacha(user_id,day) VALUES(?,?)').bind(uid, day),
+    db.prepare('SELECT * FROM gacha WHERE user_id=? AND day=?').bind(uid, day)]);
+  return r.results[0];
 }
 const left = g => PULLS_PER_DAY + g.bonus - g.used;
 
@@ -68,26 +70,38 @@ const routes = {
   /* 抜く：回数（または肥料）を使ってサーバーで抽選する */
   async 'POST /api/pull'(req, db, u, body) {
     if (u.pending) return fail(409, 'pending');
-    const n = await boxCount(db, u), g = await gachaRow(db, u.id);
+    /* 往復を減らすため、読むのも書くのもまとめて1回ずつ（db.batch） */
+    const day = jstDay();
+    const [, gr, cr] = await db.batch([
+      db.prepare('INSERT OR IGNORE INTO gacha(user_id,day) VALUES(?,?)').bind(u.id, day),
+      db.prepare('SELECT * FROM gacha WHERE user_id=? AND day=?').bind(u.id, day),
+      db.prepare('SELECT COUNT(*) n FROM box WHERE user_id=?').bind(u.id)]);
+    const g = gr.results[0], n = cr.results[0].n, w = [];
+    let hiryo = u.hiryo, used = g.used;
     if (body.hiryo) {
       if (u.hiryo < HIRYO_PULL) return fail(403, 'no_hiryo');
-      await db.prepare('UPDATE users SET hiryo=hiryo-? WHERE id=?').bind(HIRYO_PULL, u.id).run();
+      w.push(db.prepare('UPDATE users SET hiryo=hiryo-? WHERE id=?').bind(HIRYO_PULL, u.id)); hiryo -= HIRYO_PULL;
     } else if (n > 0) {
       /* 最初の1本は無料 */
       if (left(g) <= 0) return fail(403, 'no_pulls');
-      await db.prepare('UPDATE gacha SET used=used+1 WHERE user_id=? AND day=?').bind(u.id, g.day).run();
+      w.push(db.prepare('UPDATE gacha SET used=used+1 WHERE user_id=? AND day=?').bind(u.id, day)); used++;
     }
     const d = roll(null, n === 0, rnd);
     const dex = JSON.parse(u.dex), id = vOf(d).id, e = dex[id] || {n: 0}, isNew = e.n === 0;
     e.n++; if (!e.d || d.kg > e.d.kg) e.d = d; dex[id] = e;
-    await db.prepare('UPDATE users SET dex=? WHERE id=?').bind(JSON.stringify(dex), u.id).run();
-    let daikon = d, added = false, pending = false;
+    w.push(db.prepare('UPDATE users SET dex=? WHERE id=?').bind(JSON.stringify(dex), u.id));
+    let daikon = d, added = false, pending = false, active = u.active;
     if (!d.leafOnly) {
-      if (n < BOX_MAX) { daikon = await addToBox(db, u, d); added = true }
-      else { await db.prepare('UPDATE users SET pending=? WHERE id=?').bind(JSON.stringify(d), u.id).run(); pending = true }
+      if (n < BOX_MAX) {
+        const uid = crypto.randomUUID(), at = Date.now();
+        w.push(db.prepare('INSERT INTO box(uid,user_id,data,at) VALUES(?,?,?,?)').bind(uid, u.id, JSON.stringify(d), at));
+        if (!u.active) { w.push(db.prepare('UPDATE users SET active=? WHERE id=?').bind(uid, u.id)); active = uid }
+        daikon = {...d, uid, w: 0, l: 0, at}; added = true;
+      } else { w.push(db.prepare('UPDATE users SET pending=? WHERE id=?').bind(JSON.stringify(d), u.id)); pending = true }
     }
-    const s = await state(db, await db.prepare('SELECT * FROM users WHERE id=?').bind(u.id).first());
-    return json({daikon, added, pending, isNew, state: s});
+    await db.batch(w);
+    /* 手持ち全部は返さない（端末側で足す） */
+    return json({daikon, added, pending, isNew, active, hiryo, gacha: {left: PULLS_PER_DAY + g.bonus - used, ads: g.ads, adsMax: ADS_PER_DAY, day}});
   },
   /* 手持ち満杯で抜いた子：肥料にする／誰かと入れ替える */
   async 'POST /api/pending'(req, db, u, body) {
