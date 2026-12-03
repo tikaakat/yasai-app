@@ -18,6 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="ads-client" content="%ADSENSE_CLIENT%">
+<!--ADS_HEAD-->
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#bfe3f5;font-family:sans-serif;color:#3a2a18;user-select:none;-webkit-user-select:none}
 canvas{display:block;touch-action:none}
@@ -443,6 +444,8 @@ let adsLoaded=false;
 function loadAds(){
   if(!adsReal||adsLoaded)return;adsLoaded=true;
   window.adsbygoogle=window.adsbygoogle||[];window.adBreak=window.adConfig=o=>window.adsbygoogle.push(o);
+  /* 本番はサーバーが <head> に広告のコードを直接書いている（Google のヘルプの推奨どおり）。無いときだけここで足す */
+  if(document.querySelector('script[src*="adsbygoogle.js"]')){adConfig({preloadAdBreaks:'on',sound:'on'});return}
   const sc=document.createElement('script');sc.async=true;sc.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+ADS_CLIENT;sc.crossOrigin='anonymous';
   if(/[?&]adtest=1/.test(location.search))sc.dataset.adbreakTest='on';
   document.head.appendChild(sc);
