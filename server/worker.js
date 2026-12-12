@@ -5,9 +5,11 @@
 import {roll, vOf} from '../public/daikon.js';
 import STATIC from './static.gen.js';
 
-export const RULES = {BOX_MAX: 30, PULLS_PER_DAY: 5, AD_BONUS: 3, ADS_PER_DAY: 5, HIRYO_PULL: 10,
+export const RULES = {BOX_MAX: 30, PULLS_PER_DAY: 5, AD_BONUS: 3, ADS_PER_DAY: 5, SHARE_BONUS: 3, SHARES_PER_DAY: 1, HIRYO_PULL: 10,
   HIRYO: {B: 1, N: 1, R: 3, SR: 8, SSR: 20}};
-const {BOX_MAX, PULLS_PER_DAY, AD_BONUS, ADS_PER_DAY, HIRYO_PULL, HIRYO} = RULES;
+const {BOX_MAX, PULLS_PER_DAY, AD_BONUS, ADS_PER_DAY, SHARE_BONUS, SHARES_PER_DAY, HIRYO_PULL, HIRYO} = RULES;
+/* 端末に返す「今日の回数」 */
+const gachaOut = (g, used = g.used, extra = {}) => ({left: PULLS_PER_DAY + g.bonus - used, ads: g.ads, adsMax: ADS_PER_DAY, shares: g.shares || 0, sharesMax: SHARES_PER_DAY, day: g.day, ...extra});
 
 /* 日本時間の日付（毎日0時に抜く回数が回復する） */
 const jstDay = (t = Date.now()) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
@@ -43,7 +45,7 @@ async function state(db, u) {
   const box = rows.map(r => ({...JSON.parse(r.data), uid: r.uid, w: r.w, l: r.l, at: r.at}));
   return {box, active: u.active, team: JSON.parse(u.team), hiryo: u.hiryo, dex: JSON.parse(u.dex), bz: JSON.parse(u.bz),
     daily: JSON.parse(u.daily), pending: u.pending ? JSON.parse(u.pending) : null,
-    gacha: {left: left(g), ads: g.ads, adsMax: ADS_PER_DAY, day: g.day}, rules: RULES};
+    gacha: gachaOut(g), rules: RULES};
 }
 async function addToBox(db, u, d) {
   const uid = crypto.randomUUID(), at = Date.now();
@@ -101,7 +103,7 @@ const routes = {
     }
     await db.batch(w);
     /* 手持ち全部は返さない（端末側で足す） */
-    return json({daikon, added, pending, isNew, active, hiryo, gacha: {left: PULLS_PER_DAY + g.bonus - used, ads: g.ads, adsMax: ADS_PER_DAY, day}});
+    return json({daikon, added, pending, isNew, active, hiryo, gacha: gachaOut(g, used)});
   },
   /* 手持ち満杯で抜いた子：肥料にする／誰かと入れ替える */
   async 'POST /api/pending'(req, db, u, body) {
@@ -164,7 +166,14 @@ const routes = {
     const g = await gachaRow(db, u.id);
     if (g.ads >= ADS_PER_DAY) return fail(403, 'ad_limit');
     await db.prepare('UPDATE gacha SET ads=ads+1, bonus=bonus+? WHERE user_id=? AND day=?').bind(AD_BONUS, u.id, g.day).run();
-    return json({gacha: {left: left(g) + AD_BONUS, ads: g.ads + 1, adsMax: ADS_PER_DAY, day: g.day}});
+    return json({gacha: gachaOut({...g, ads: g.ads + 1, bonus: g.bonus + AD_BONUS})});
+  },
+  /* シェアした：抜く回数＋3回（1日1回）。シェアしたかは確かめられないので、端末の申告を信じる */
+  async 'POST /api/share'(req, db, u) {
+    const g = await gachaRow(db, u.id);
+    if ((g.shares || 0) >= SHARES_PER_DAY) return fail(403, 'share_limit');
+    await db.prepare('UPDATE gacha SET shares=shares+1, bonus=bonus+? WHERE user_id=? AND day=?').bind(SHARE_BONUS, u.id, g.day).run();
+    return json({gacha: gachaOut({...g, shares: (g.shares || 0) + 1, bonus: g.bonus + SHARE_BONUS})});
   },
   /* 機種変更：引き継ぎコードを発行（24時間有効）→ 新しい端末で入力 */
   async 'POST /api/transfer/issue'(req, db, u) {
@@ -203,7 +212,9 @@ export default {
       const client = /^ca-pub-\d+$/.test(env.ADSENSE_CLIENT || '') ? env.ADSENSE_CLIENT : '';
       /* 広告のコードは Google のヘルプどおり <head> に直接書く。?adtest=1 ならテストモード */
       const adsHead = client ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}" crossorigin="anonymous"${url.searchParams.get('adtest') === '1' ? ' data-adbreak-test="on"' : ''}></script>\n<script>window.adsbygoogle = window.adsbygoogle || []; var adBreak = adConfig = function(o) {adsbygoogle.push(o);}</script>` : '';
-      const body = f.b64 ? Uint8Array.from(atob(f.b64), c => c.charCodeAt(0)) : f.body.replaceAll('%ORIGIN%', url.origin).replaceAll('%ADSENSE_CLIENT%', client).replace('<!--ADS_HEAD-->', adsHead);
+      /* H5_REWARD：H5 ゲーム広告（リワード）を使うか。承認されるまでは off。ADSENSE_SLOT_MENU：準備画面のディスプレイ広告 */
+      const h5 = env.H5_REWARD === 'on' ? 'on' : 'off', slot = /^\d+$/.test(env.ADSENSE_SLOT_MENU || '') ? env.ADSENSE_SLOT_MENU : '';
+      const body = f.b64 ? Uint8Array.from(atob(f.b64), c => c.charCodeAt(0)) : f.body.replaceAll('%ORIGIN%', url.origin).replaceAll('%ADSENSE_CLIENT%', client).replace('<!--ADS_HEAD-->', adsHead).replaceAll('%H5_REWARD%', h5).replaceAll('%ADSENSE_SLOT_MENU%', client ? slot : '');
       return new Response(body, {headers: {'content-type': f.type, 'cache-control': f.b64 ? 'public, max-age=86400' : 'public, max-age=60'}});
     }
     if (url.pathname === '/api/health') return json({ok: true});
