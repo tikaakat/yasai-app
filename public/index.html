@@ -523,7 +523,7 @@ let menuAdDone=false;
 function showMenuAd(){
   if(menuAdDone||!adsReal||!/^\d+$/.test(MENU_SLOT))return;menuAdDone=true;
   const box=document.getElementById('menuAd');box.hidden=false;
-  box.insertAdjacentHTML('beforeend',`<ins class="adsbygoogle" style="display:block" data-ad-client="${ADS_CLIENT}" data-ad-slot="${MENU_SLOT}" data-ad-format="auto" data-full-width-responsive="true"></ins>`);
+  box.insertAdjacentHTML('beforeend',`<ins class="adsbygoogle" style="display:inline-block;width:300px;height:250px" data-ad-client="${ADS_CLIENT}" data-ad-slot="${MENU_SLOT}"></ins>`);
   try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch(e){}
 }
 let boxSort='new', boxPick=null, teamSel=0, swapNew=null;
