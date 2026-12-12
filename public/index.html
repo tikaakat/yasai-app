@@ -26,7 +26,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#bfe3f5;font-family:sa
 canvas{display:block;touch-action:none}
 #top{position:fixed;top:0;left:0;right:0;padding:10px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
 #top b{font-size:17px}#top span{margin-left:auto}@media(max-width:480px){#top b{display:none}}
-button{font:bold 16px sans-serif;border:0;border-radius:999px;padding:12px 20px;background:#fff;color:#3a2a18;box-shadow:0 3px 0 #0003;pointer-events:auto;touch-action:none}
+button{font:bold 16px sans-serif;border:0;border-radius:999px;padding:12px 20px;background:#fff;color:#3a2a18;box-shadow:0 3px 0 #0003;pointer-events:auto;touch-action:manipulation}
+button.hold{touch-action:none}
 button.main{background:#e8742c;color:#fff}
 #msg{position:fixed;top:56px;left:0;right:0;text-align:center;font-weight:bold;font-size:18px;pointer-events:none;padding:0 8px}
 #panel{position:fixed;left:10px;right:10px;bottom:12px;max-width:440px;margin:auto;text-align:center}
@@ -638,7 +639,7 @@ function clear(){$('#menu').hidden=true;$('#reveal').hidden=true;revealing=false
 function field(first,preset){
   hideSplash();clear();state='field';pull=0;holding=false;mine=preset||roll(null,!!first);soil.visible=true;showStage(false);$('#card').hidden=true;$('#meter').hidden=false;
   buried=build(mine);scene.add(buried);msg('下のボタンを長押しして抜こう');
-  const b=buttons([['長押しで抜く',null,'main']]).firstChild;
+  const b=buttons([['長押しで抜く',null,'main hold']]).firstChild;
   b.onpointerdown=ev=>{holding=true;b.setPointerCapture(ev.pointerId)};
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>holding=false;
   b.onkeydown=ev=>{if(ev.key===' '||ev.key==='Enter')holding=true};b.onkeyup=()=>holding=false;
