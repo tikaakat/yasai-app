@@ -32,5 +32,5 @@ database_id = "28423d7a-c1ef-44ee-8e18-79eaee5a5609"
 ADSENSE_CLIENT = "ca-pub-1675960433520636"
 # H5 ゲーム広告（リワード）を使うか。承認されたら "on" にして公開し直す（それまでは「シェアで＋3回」）
 H5_REWARD = "off"
-# 準備画面の下に出すディスプレイ広告の広告ユニットID（data-ad-slot の数字）。空なら出さない
-ADSENSE_SLOT_MENU = ""
+# 準備画面の下に出すディスプレイ広告の広告ユニットID（data-ad-slot の数字）。空なら出さない。dosukoi-menu：固定 300×250
+ADSENSE_SLOT_MENU = "6902621432"
