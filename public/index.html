@@ -379,6 +379,7 @@ function applyPull(r){
 }
 function applyState(s){store.set('box',s.box);store.set('active',s.active);store.set('team',s.team);store.set('hiryo',s.hiryo);store.set('dex2',s.dex);store.set('bz',s.bz);store.set('daily',s.daily);srvGacha=s.gacha}
 async function connect(){
+  if(PORTAL)return false;
   try{
     const h=await fetch('/api/health',{signal:AbortSignal.timeout(2500)});if(!h.ok||!(await h.json()).ok)return false;
     if(!store.get('token',null))store.set('token',(await api('POST','/api/register')).token);
@@ -481,6 +482,17 @@ function outOfPulls(fn){
    本番：Google の H5 ゲーム広告（Ad Placement API）のリワード広告。広告ID はサーバーが <meta name="ads-client"> に入れる。
    広告ID がまだない本番では広告ボタンを出さない。サーバーなし（試遊ページなど）では仮の広告で動作確認できる */
 const ADS_CLIENT=(document.querySelector('meta[name=ads-client]')||{}).content||'';
+/* ゲームサイト（CrazyGames）版：server/build-portal.mjs が <meta name="portal"> と SDK を入れる。
+   そのサイトでは AdSense も自前のサーバーも使わず、そのサイトの SDK の広告だけを使う（規約で他の広告は不可） */
+const PORTAL=(document.querySelector('meta[name=portal]')||{}).content||'';
+let CG=null, adMute=false;
+async function initPortal(){
+  if(PORTAL!=='crazygames'||!window.CrazyGames)return;
+  try{await window.CrazyGames.SDK.init();const env=window.CrazyGames.SDK.environment;if(env==='crazygames'||env==='local')CG=window.CrazyGames.SDK}
+  catch(e){console.warn('portal sdk',e)}
+}
+const cgGame=f=>{try{if(CG)CG.game[f]()}catch(e){}};
+const cgMuted=()=>{try{return!!(CG&&CG.game.settings&&CG.game.settings.muteAudio)}catch(e){return false}};
 const adsReal=/^ca-pub-\d+$/.test(ADS_CLIENT);
 let adsLoaded=false;
 function loadAds(){
@@ -496,8 +508,9 @@ function loadAds(){
 /* 広告ボタンを出せるか：本物の広告ID があるか、サーバーなしの動作確認のとき */
 /* リワード広告（H5 ゲーム広告）を出せるか：承認されて H5_REWARD が on のとき。サーバーなしの動作確認では仮の広告 */
 const H5_ON=((document.querySelector('meta[name=h5-reward]')||{}).content||'')==='on';
-const adsAvailable=()=>(adsReal&&H5_ON)||!online;
+const adsAvailable=()=>PORTAL?!!CG:(adsReal&&H5_ON)||!online;
 function watchAd(done){
+  if(PORTAL)return portalAd(done);
   if(adsReal)return realAd(done);
   if(online)return;
   let t=5;share$.innerHTML=`<div class="wrap"><div style="height:220px;display:grid;place-items:center;background:#3a2a18;color:#fff;border-radius:12px;font-weight:bold">広告（仮）<br><span id="adT" style="font-size:40px">${t}</span></div><p>最後まで見ると回数が増えます</p><div class="sbtns"><button id="adX">閉じる（ボーナスなし）</button></div></div>`;
@@ -517,7 +530,17 @@ function realAd(done){
     adViewed:()=>{share$.hidden=true;done()},
     adBreakDone:()=>{}});
 }
-function audioPause(on){try{if(AC)on?AC.suspend():AC.resume()}catch(e){}}
+function audioPause(on){adMute=on;try{if(AC)on?AC.suspend():AC.resume()}catch(e){}}
+/* ゲームサイト版のリワード広告。広告が流れている間は音を止める。出せないとき（adError）はごほうびを渡さない */
+function portalAd(done){
+  if(!CG)return;
+  share$.innerHTML='<div class="wrap"><p>広告を読み込んでいます…</p></div>';share$.hidden=false;
+  try{CG.ad.requestAd('rewarded',{
+    adStarted:()=>audioPause(true),
+    adFinished:()=>{audioPause(false);share$.hidden=true;done()},
+    adError:()=>{audioPause(false);share$.innerHTML='<div class="wrap"><p>いまは見られる広告がありません。少し時間をおいて試してね</p><div class="sbtns"><button id="adX">閉じる</button></div></div>';share$.querySelector('#adX').onclick=()=>share$.hidden=true}})}
+  catch(e){audioPause(false);share$.hidden=true}
+}
 /* 準備画面の下のディスプレイ広告（ごほうびとは結びつけない。AdSense の規約で「見たらごほうび」は禁止） */
 const MENU_SLOT=(document.querySelector('meta[name=ads-slot-menu]')||{}).content||'';
 let menuAdDone=false;
@@ -683,6 +706,7 @@ function fighter(d,x,z){
 }
 const cpuLevel=()=>mode==='banzuke'?BZ_LV[bzI]:mode==='daily'?2:mode==='team'?Math.min(2,level+(team.i>=3?1:0)):mode==='streak'?Math.min(2,level+Math.floor(wins/3)):level;
 function battle(){
+  cgGame('gameplayStart');
   const keep=mine;clear();state='fight';clock=0;soil.visible=false;showStage(true);camReset=true;$('#card').hidden=true;$('#meter').hidden=true;$('#hp').hidden=false;
   frames=[];endAt=0;
   me=fighter(keep,0,2.1);foe=fighter(rival,0,-2.1);tachi=true;tachiT=0;msgT=0;
@@ -714,9 +738,12 @@ function kimarite(loser,winner,out){
 }
 function finish(win,out){
   const loser=win?foe:me, winner=win?me:foe, km=kimarite(loser,winner,out);
+  cgGame('gameplayStop');
   const prev=wins;state='end';endAt=performance.now();slow=1.3;wins=win?wins+1:0;
   if(mode==='streak'&&wins>best){best=wins;store.set('best',best)}
   if(mode==='daily'&&win){const dl=store.get('daily',{});dl[today()]=true;store.set('daily',dl)}
+  /* 今日の横綱：その日の勝ち負けの並び（シェア用。勝つまで記録） */
+  if(mode==='daily'){const dt=store.get('dailyTry',{});if(dt.day!==today()){dt.day=today();dt.log=''}if(!dt.log.includes('o'))dt.log+=win?'o':'x';store.set('dailyTry',dt)}
   if(!simQuiet&&mine.uid)recordBout(mine,win);
   setMood(loser.o,'down');
   /* 吹っ飛び：会心・必殺技・強い突き出しで決まると、回転しながら場外へ飛んでいく */
@@ -1096,7 +1123,7 @@ function noise(dur,freq,vol){
   const src=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();src.buffer=b;f.type='bandpass';f.frequency.value=freq;g.gain.value=vol;src.connect(f).connect(g).connect(AC.destination);src.start();
 }
 function sfx(k,v){
-  if(!soundOn||!AC)return;
+  if(!soundOn||!AC||adMute||cgMuted())return;
   try{
     if(k==='hit'){const s=clamp(v/6,.2,1);tone(140,45,.18,'sine',.5*s);noise(.12,900,.6*s)}
     else if(k==='dash')noise(.18,2200,.25);
@@ -1133,7 +1160,7 @@ function shareCard(img,lines,tag){
 }
 async function openShare(canvas,text,onDone){
   let doneOnce=false;const done=()=>{if(onDone&&!doneOnce){doneOnce=true;onDone()}};
-  const url=/^https?:/.test(location.href)?location.origin+location.pathname:'';
+  const url=!PORTAL&&/^https?:/.test(location.href)?location.origin+location.pathname:'';
   const full=text+' #野菜相撲'+(url?'\n'+url:'');
   const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
   const file=blob&&new File([blob],'yasai-sumo.png',{type:'image/png'});
@@ -1157,8 +1184,15 @@ async function shareResult(onDone){
   const r=lastResult, who=`「${mine.name}」(${title(mine)})`;
   const head=r.mode==='banzuke'?(r.win?`番付チャレンジ ${RANKS[r.wins]}に勝利！`:`番付チャレンジ ${RANKS[r.wins]}で敗退`):r.mode==='daily'?(r.win?`今日の${r.rival}に勝利！`:`今日の${r.rival}に敗北…`)
     :r.mode==='streak'?(r.win?`${r.wins}連勝中！`:`${r.wins}連勝でストップ`):(r.win?'勝利！':'敗北…');
+  if(r.mode==='daily'){
+    /* 今日の横綱は、その日の星取り（白星○・黒星●）を並べて、何番目で勝てたかを見せる */
+    const log=(store.get('dailyTry',{}).day===today()?store.get('dailyTry',{}).log:'')||'',marks=[...log].map(c=>c==='o'?'○':'●').join('');
+    const tail=log.includes('o')?`${log.indexOf('o')+1}番目で勝利！`:`${log.length}番とって、まだ勝てず…`;
+    return openShare(shareCard(img,[[`今日の横綱 ${today()}`,56],[`${marks} ${tail}`,50],[`${who} 決まり手：${r.km}`,38]],r.km),
+      `今日の横綱 ${today()}\n${marks} ${tail}\n${who}／決まり手「${r.km}」`,onDone);
+  }
   openShare(shareCard(img,[[head,60],[`${who}`,44],[`決まり手：${r.km}`,48]],r.km),
-    `${who}が${head} 決まり手は「${r.km}」${r.mode==='daily'?'（'+today()+'）':''}`,onDone);
+    `${who}が${head} 決まり手は「${r.km}」`,onDone);
 }
 
 /* ---- リプレイ動画（縦長9:16）----
@@ -1309,7 +1343,7 @@ const bed=mesh(new THREE.CylinderGeometry(30,30,3.2,48),mat(0x9cc46a));bed.posit
 showStage(false);soil.visible=false;state='loading';requestAnimationFrame(tick);
 /* 広告は起動時に先読みしておく（押してから読むと間に合わない） */
 loadAds();
-connect().then(async ok=>{
+initPortal().then(()=>{cgGame('loadingStop');return connect()}).then(async ok=>{
   mine=activeD();if(mine)return menu();
   /* はじめての1本（サーバーでは無料・必ず戦える大根） */
   if(ok){try{lastPull=await api('POST','/api/pull',{});applyPull(lastPull);return field(false,lastPull.daikon)}catch(e){}}
