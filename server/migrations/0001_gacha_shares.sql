@@ -1,0 +1,2 @@
+-- 2026-12-12：シェアで＋3回（1日1回）のための列
+ALTER TABLE gacha ADD COLUMN shares INTEGER NOT NULL DEFAULT 0;

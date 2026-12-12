@@ -18,6 +18,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="ads-client" content="%ADSENSE_CLIENT%">
+<meta name="h5-reward" content="%H5_REWARD%">
+<meta name="ads-slot-menu" content="%ADSENSE_SLOT_MENU%">
 <!--ADS_HEAD-->
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#bfe3f5;font-family:sans-serif;color:#3a2a18;user-select:none;-webkit-user-select:none}
@@ -93,6 +95,7 @@ button.main{background:#e8742c;color:#fff}
 .daily small{display:block;font-size:11px;font-weight:normal;opacity:.85}
 #menu{position:fixed;inset:0;background:#f4efe2;overflow-y:auto;z-index:2;padding:10px 12px 20px}
 #menu .wrap{max-width:440px;margin:auto}
+#menuAd{max-width:440px;margin:28px auto 0;text-align:center}#menuAd small{display:block;font-size:11px;color:#8a7c68;margin-bottom:4px}
 #menu .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 #menu button{border-radius:12px;box-shadow:0 3px 0 #0002}
 .pc{--c:#3f8f3a;background:#fff;border-radius:18px;border-top:6px solid var(--c);padding:8px 12px 12px;margin-bottom:10px;box-shadow:0 2px 6px #0001}
@@ -128,7 +131,7 @@ button.main{background:#e8742c;color:#fff}
 <div id="you" hidden>あなた</div>
 <div id="reveal" hidden></div>
 <div id="cutin" hidden><small></small><b></b></div>
-<div id="menu" hidden></div>
+<div id="menu" hidden><div id="menuBody"></div><div id="menuAd" hidden><small>スポンサーリンク</small></div></div>
 <div id="panel"><div id="hp" hidden><div class="hp"><span id="hpN1"></span><div class="bar"><i id="hp1"></i></div><div class="sp"><i id="sp1"></i></div></div><div class="hp foe"><span id="hpN2"></span><div class="bar"><i id="hp2"></i></div><div class="sp"><i id="sp2"></i></div></div></div><div id="meter"><i></i></div><div id="card" hidden></div><div id="btns"></div></div>
 <script>setTimeout(()=>{if(!window.__ok){const t='3Dの読み込みに失敗しました。再読み込みしてください';document.getElementById('msg').textContent=t;const s=document.getElementById('splashMsg');if(s)s.textContent=t}},10000)</script>
 <script type="module">
@@ -443,7 +446,7 @@ function dailyRival(){
 }
 /* ---- 抜ける回数（1日5回、広告で＋3回） ----
    いまは端末保存。サーバー導入後はサーバー側で数える */
-const PULLS_PER_DAY=5, AD_BONUS=3, ADS_PER_DAY=5;
+const PULLS_PER_DAY=5, AD_BONUS=3, ADS_PER_DAY=5, SHARE_BONUS=3, SHARES_PER_DAY=1;
 function gacha(){const g=store.get('gacha',{});if(g.day!==today())return{day:today(),used:0,bonus:0,ads:0};return g}
 const pullsLeft=()=>{if(online&&srvGacha)return srvGacha.left;const g=gacha();return PULLS_PER_DAY+g.bonus-g.used};
 /* fn(大根) を呼ぶ。サーバーにつながっていればサーバーで抽選する */
@@ -457,12 +460,18 @@ async function tryPull(fn,opt){
   finally{pulling=false}
 }
 function outOfPulls(fn){
-  const g=online&&srvGacha?{ads:srvGacha.ads}:gacha(), canAd=adsAvailable()&&g.ads<(online&&srvGacha?srvGacha.adsMax:ADS_PER_DAY);
+  const g=online&&srvGacha?{ads:srvGacha.ads,shares:srvGacha.shares||0}:gacha(), canAd=adsAvailable()&&g.ads<(online&&srvGacha?srvGacha.adsMax:ADS_PER_DAY);
+  const canShare=(g.shares||0)<SHARES_PER_DAY;
   share$.innerHTML=`<div class="wrap"><p style="font-size:17px;font-weight:bold">今日はもう抜けません</p><p>畑は毎日0時に回復します（1日${PULLS_PER_DAY}回）</p><div class="sbtns" style="flex-direction:column">`
-   +(!adsAvailable()?'':canAd?`<button class="main" id="adBtn">▶ 広告を見て ＋${AD_BONUS}回<small style="display:block;font-size:11px;font-weight:normal">今日あと${ADS_PER_DAY-g.ads}回まで</small></button>`:'<p>今日の広告ボーナスは使い切りました</p>')
+   +(canShare?`<button class="main" id="shBtn">📣 シェアして ＋${SHARE_BONUS}回<small style="display:block;font-size:11px;font-weight:normal">いまの大根を自慢すると、今日1回だけ</small></button>`:'')
+   +(!adsAvailable()?'':canAd?`<button class="${canShare?'':'main'}" id="adBtn">▶ 広告を見て ＋${AD_BONUS}回<small style="display:block;font-size:11px;font-weight:normal">今日あと${ADS_PER_DAY-g.ads}回まで</small></button>`:'<p>今日の広告ボーナスは使い切りました</p>')
    +(hiryo()>=HIRYO_PULL?`<button id="hiBtn">🌿 肥料${HIRYO_PULL}で1回抜く（いま${hiryo()}）</button>`:`<p style="font-size:12px">肥料が${HIRYO_PULL}たまると1回抜けます（いま${hiryo()}）</p>`)
    +`<button id="closeShare">あとで</button></div></div>`;
   share$.hidden=false;share$.querySelector('#closeShare').onclick=()=>share$.hidden=true;
+  const sb=share$.querySelector('#shBtn');
+  if(sb)sb.onclick=()=>{share$.hidden=true;shareVeg(mine,async()=>{
+    if(online){try{srvGacha=(await api('POST','/api/share')).gacha}catch(e){return netError(e)}}else{const g=gacha();g.shares=(g.shares||0)+1;g.bonus+=SHARE_BONUS;store.set('gacha',g)}
+    share$.hidden=true;msg(`シェアありがとう！ 抜く回数 ＋${SHARE_BONUS}`);tryPull(fn)})};
   const hb=share$.querySelector('#hiBtn');if(hb)hb.onclick=()=>{share$.hidden=true;tryPull(fn,{hiryo:true})};
   if(canAd)share$.querySelector('#adBtn').onclick=()=>watchAd(async()=>{share$.hidden=true;if(online){try{srvGacha=(await api('POST','/api/ad')).gacha}catch(e){return netError(e)}}else{const g=gacha();g.ads++;g.bonus+=AD_BONUS;store.set('gacha',g)}tryPull(fn)});
 }
@@ -484,7 +493,9 @@ function loadAds(){
   adConfig({preloadAdBreaks:'on',sound:'on'});
 }
 /* 広告ボタンを出せるか：本物の広告ID があるか、サーバーなしの動作確認のとき */
-const adsAvailable=()=>adsReal||!online;
+/* リワード広告（H5 ゲーム広告）を出せるか：承認されて H5_REWARD が on のとき。サーバーなしの動作確認では仮の広告 */
+const H5_ON=((document.querySelector('meta[name=h5-reward]')||{}).content||'')==='on';
+const adsAvailable=()=>(adsReal&&H5_ON)||!online;
 function watchAd(done){
   if(adsReal)return realAd(done);
   if(online)return;
@@ -506,11 +517,20 @@ function realAd(done){
     adBreakDone:()=>{}});
 }
 function audioPause(on){try{if(AC)on?AC.suspend():AC.resume()}catch(e){}}
+/* 準備画面の下のディスプレイ広告（ごほうびとは結びつけない。AdSense の規約で「見たらごほうび」は禁止） */
+const MENU_SLOT=(document.querySelector('meta[name=ads-slot-menu]')||{}).content||'';
+let menuAdDone=false;
+function showMenuAd(){
+  if(menuAdDone||!adsReal||!/^\d+$/.test(MENU_SLOT))return;menuAdDone=true;
+  const box=document.getElementById('menuAd');box.hidden=false;
+  box.insertAdjacentHTML('beforeend',`<ins class="adsbygoogle" style="display:block" data-ad-client="${ADS_CLIENT}" data-ad-slot="${MENU_SLOT}" data-ad-format="auto" data-full-width-responsive="true"></ins>`);
+  try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch(e){}
+}
 let boxSort='new', boxPick=null, teamSel=0, swapNew=null;
 function menu(view){
   hideSplash();clear();state='menu';soil.visible=false;showStage(true);msg('');buttons([]);$('#card').hidden=true;$('#meter').hidden=true;
   mine=activeD();if(!mine)return field(true);
-  const m=$('#menu');m.hidden=false;const y=m.scrollTop, again=v=>{menu(v);m.scrollTop=y};
+  const mm=$('#menu');mm.hidden=false;showMenuAd();const m=$('#menuBody');const y=mm.scrollTop, again=v=>{menu(v);mm.scrollTop=y};
   const sortbar=`<div class="sortbar">${[['new','新しい順'],['rare','レア順'],['kg','重い順']].map(([k,t])=>`<button data-sort="${k}" class="${boxSort===k?'sel':''}" aria-pressed="${boxSort===k}">${t}</button>`).join('')}</div>`;
   const cell=(d,extra)=>`<div data-uid="${d.uid}" class="${extra||''}">${thumbImg(d,'style="width:100%;height:70px;object-fit:contain" alt=""')}${esc(d.name)}<br>${title(d)}<br>${d.kg.toFixed(2)}kg・${d.w||0}勝${d.l||0}敗${({SR:1,SSR:1})[vOf(d).t]?`<span class="tag" style="background:${vOf(d).t==='SSR'?'#c58a12':'#7d3fa0'}">${TIER[vOf(d).t][0]}</span>`:''}</div>`;
   const bindSort=v=>m.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{boxSort=b.dataset.sort;again(v)});
@@ -721,7 +741,7 @@ function finish(win,out){
     lastResult.wins=bzI;
     if(win&&bzI<9)buttons([[`次は${RANKS[bzI+1]}戦`,()=>{bzI++;rival=banzukeRival(bzI);battle()},'main'],mv,sh,['やめる',()=>menu()]]);
     else if(win)buttons([['🏆 横綱撃破！最初から',startBanzuke,'main'],mv,sh,['準備画面へ',()=>menu()]]);
-    else buttons((bzAd||!adsAvailable()?[]:[['▶ 広告を見て再挑戦（1回）',()=>watchAd(()=>{bzAd=true;share$.hidden=true;battle()}),'main']]).concat([['序ノ口から',startBanzuke,bzAd?'main':''],mv,sh,['準備画面へ',()=>menu()]]));
+    else buttons((bzAd?[]:adsAvailable()?[['▶ 広告を見て再挑戦（1回）',()=>watchAd(()=>{bzAd=true;share$.hidden=true;battle()}),'main']]:[['📣 シェアして再挑戦（1回）',()=>shareResult(()=>{bzAd=true;share$.hidden=true;battle()}),'main']]).concat([['序ノ口から',startBanzuke,bzAd?'main':''],mv,sh,['準備画面へ',()=>menu()]]));
     return;
   }
   if(mode==='team'){const done=team.score[0]>=3||team.score[1]>=3;buttons(done?[['団体戦の結果へ',teamResult,'main'],mv,sh]:[[`次は${POS[team.i+1]}戦`,()=>{team.i++;nextBout()},'main'],mv,sh,['やめる',()=>menu()]]);return}
@@ -1110,31 +1130,34 @@ function shareCard(img,lines,tag){
   if(tag){x.save();x.translate(900,90);x.rotate(.18);x.fillStyle='#b3261e';x.fillRect(-150,-50,300,100);x.fillStyle='#fff';x.font='900 56px serif';x.fillText(tag,0,20,280);x.restore()}
   return c;
 }
-async function openShare(canvas,text){
+async function openShare(canvas,text,onDone){
+  let doneOnce=false;const done=()=>{if(onDone&&!doneOnce){doneOnce=true;onDone()}};
   const url=/^https?:/.test(location.href)?location.origin+location.pathname:'';
   const full=text+' #野菜相撲'+(url?'\n'+url:'');
   const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
   const file=blob&&new File([blob],'yasai-sumo.png',{type:'image/png'});
-  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:full});return}catch(e){if(e.name==='AbortError')return}}
-  share$.innerHTML=`<div class="wrap"><img src="${canvas.toDataURL()}" alt="シェア画像"><p>画像を長押し（PCは右クリック）で保存できます</p><p class="txt">${esc(full)}</p><div class="sbtns"><a class="btnlink" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(full)}">Xにポスト</a><button id="copyTxt">文をコピー</button><button id="closeShare">閉じる</button></div></div>`;
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:full});done();return}catch(e){if(e.name==='AbortError')return}}
+  share$.innerHTML=`<div class="wrap"><img src="${canvas.toDataURL()}" alt="シェア画像"><p>画像を長押し（PCは右クリック）で保存できます</p><p class="txt">${esc(full)}</p><div class="sbtns"><a class="btnlink" id="xPost" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(full)}">Xにポスト</a><button id="copyTxt">文をコピー</button><button id="closeShare">閉じる</button></div></div>`;
   share$.hidden=false;
   share$.querySelector('#closeShare').onclick=()=>share$.hidden=true;
-  share$.querySelector('#copyTxt').onclick=e=>{try{navigator.clipboard.writeText(full);e.target.textContent='コピーした！'}catch(_){}};
+  share$.querySelector('#copyTxt').onclick=e=>{try{navigator.clipboard.writeText(full);e.target.textContent='コピーした！'}catch(_){}if(onDone)setTimeout(done,600)};
+  share$.querySelector('#xPost').addEventListener('click',()=>{if(onDone)setTimeout(done,600)});
+  if(onDone)share$.querySelector('.txt').insertAdjacentHTML('afterend','<p style="font-weight:bold;color:#d9582b">ポストするか文をコピーすると、ボーナスがもらえます</p>');
 }
 function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=src})}
-async function shareVeg(d){
+async function shareVeg(d,onDone){
   const img=await loadImg(thumb(d));
   const rare=TIER[vOf(d).t][0];
   openShare(shareCard(img,[[`「${d.name}」`,64],[`${title(d)}　${d.kg.toFixed(2)}kg`,52]],rare),
-    `畑から${rare?'【'+rare+'】':''}${title(d)}「${d.name}」(${d.kg.toFixed(2)}kg)が抜けた！`);
+    `畑から${rare?'【'+rare+'】':''}${title(d)}「${d.name}」(${d.kg.toFixed(2)}kg)が抜けた！`,onDone);
 }
-async function shareResult(){
+async function shareResult(onDone){
   ren.render(scene,cam);const img=await loadImg(ren.domElement.toDataURL('image/jpeg',.9));
   const r=lastResult, who=`「${mine.name}」(${title(mine)})`;
   const head=r.mode==='banzuke'?(r.win?`番付チャレンジ ${RANKS[r.wins]}に勝利！`:`番付チャレンジ ${RANKS[r.wins]}で敗退`):r.mode==='daily'?(r.win?`今日の${r.rival}に勝利！`:`今日の${r.rival}に敗北…`)
     :r.mode==='streak'?(r.win?`${r.wins}連勝中！`:`${r.wins}連勝でストップ`):(r.win?'勝利！':'敗北…');
   openShare(shareCard(img,[[head,60],[`${who}`,44],[`決まり手：${r.km}`,48]],r.km),
-    `${who}が${head} 決まり手は「${r.km}」${r.mode==='daily'?'（'+today()+'）':''}`);
+    `${who}が${head} 決まり手は「${r.km}」${r.mode==='daily'?'（'+today()+'）':''}`,onDone);
 }
 
 /* ---- リプレイ動画（縦長9:16）----
