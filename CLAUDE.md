@@ -54,6 +54,7 @@
 - ゲームサイト版はサーバーを使わず端末だけに保存。リワード広告は `portalAd()`（広告の間は音を止める。出せないときはごほうびなし）。`gameplayStart`/`gameplayStop` を取り組みの始まりと終わりに送る。シェア文にURLは入れない。
 - Poki は Web で独占になるので使わない。
 - 投稿には英語版が必須 → 対応済み（下の「英語版」）。詳しくは `docs/PROMOTION.md`。
+- CrazyGames 版の保存は SDK のデータモジュール（`useCgData()`。ログイン中はアカウント、ゲストは端末）。投稿画面の「Does your game save progress?」は「Yes, using the Data Module」を選ぶ（選ばないと使えず、端末保存に戻る）。最初の表示は必ず英語
 - **英語版**（`public/index.html`）：言語は `?lang=en|ja` → 保存した設定（`yasai.lang`）→ ブラウザの言語（日本語以外は英語）の順で決まる。右上のボタンで切り替え。
   - 文言は `L('日本語','English')`。決まり手・必殺技・擬音は `TX` の対応表（`tx()`）。品種の英語名は `daikon.js` の `e`
   - 名前（例：練馬丸）・番付つきの名前はサーバーに日本語のまま保存し、表示のときに `nm()` でローマ字にする（Nerimamaru）

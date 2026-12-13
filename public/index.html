@@ -379,7 +379,9 @@ const TX={へたり込み:'Exhaustion',勇み足:'Isamiashi',踏み切り:'Fumik
   'ズガーン！！':'KABOOM!!',ズザザザ:'SKRRR',ガガガッ:'RATATAT','ズシーン！！':'THOOM!!','いち！':'One!','にの！':'Two!','ビビビッ！':'ZZZAP!',バシッ:'WHAP',パァン:'SMACK',ベチッ:'SLAP',ドスッ:'THUD',
   'ドゴォッ！！':'WHAM!!','ドンッ！':'BAM!','バチン！':'POW!',ゴツッ:'BONK',ドサッ:'FLOP','ふんばり！':'Hold on!','のこった！':'Nokotta!','つんのめった！':'Stumbled!','相手が変化した！':'They sidestepped!'};
 const tx=t=>EN&&TX[t]||t;
-const store={get(k,v){try{const x=localStorage.getItem('yasai.'+k);return x==null?v:JSON.parse(x)}catch(e){return v}},set(k,v){try{localStorage.setItem('yasai.'+k,JSON.stringify(v))}catch(e){}}};
+/* 保存先：ふだんは端末（localStorage）。CrazyGames 版では SDK のデータモジュール（ログイン中はアカウントに保存。使い方は localStorage と同じ） */
+let SAVE=null;try{SAVE=localStorage}catch(e){}
+const store={get(k,v){try{const x=SAVE.getItem('yasai.'+k);return x==null?v:JSON.parse(x)}catch(e){return v}},set(k,v){try{SAVE.setItem('yasai.'+k,JSON.stringify(v))}catch(e){}}};
 function rarity(d){const c=TIER[vOf(d).t][1],t=tierName(vOf(d).t);return t?`<span class="rare ${c}">${t}</span>`:''}
 /* ---- サーバー（Cloudflare）：つながればサーバーに保存。つながらなければ端末だけで遊ぶ ---- */
 let online=false, srvGacha=null, lastPull=null, pulling=false;
@@ -512,8 +514,14 @@ const PORTAL=(document.querySelector('meta[name=portal]')||{}).content||'';
 let CG=null, adMute=false;
 async function initPortal(){
   if(PORTAL!=='crazygames'||!window.CrazyGames)return;
-  try{await window.CrazyGames.SDK.init();const env=window.CrazyGames.SDK.environment;if(env==='crazygames'||env==='local')CG=window.CrazyGames.SDK}
+  try{await window.CrazyGames.SDK.init();const env=window.CrazyGames.SDK.environment;if(env==='crazygames'||env==='local'){CG=window.CrazyGames.SDK;useCgData()}}
   catch(e){console.warn('portal sdk',e)}
+}
+/* データモジュールに切り替える。初めてなら、この端末にある保存を移す。投稿画面で Progress Save を選んでいないと使えないので、そのときは端末に保存 */
+function useCgData(){
+  try{const d=CG.data;d.getItem('yasai.probe');
+    if(d.getItem('yasai.box')==null&&SAVE)for(let i=0;i<SAVE.length;i++){const k=SAVE.key(i);if(k&&k.startsWith('yasai.')&&k!=='yasai.lang')d.setItem(k,SAVE.getItem(k))}
+    SAVE=d}catch(e){console.warn('data module',e)}
 }
 const cgGame=f=>{try{if(CG)CG.game[f]()}catch(e){}};
 const cgMuted=()=>{try{return!!(CG&&CG.game.settings&&CG.game.settings.muteAudio)}catch(e){return false}};
@@ -1128,7 +1136,7 @@ function battleCam(dt,fit){
 $('#camBtn').onclick=()=>{camMode=(camMode+1)%3;drag=null;$('#camBtn').textContent=L('カメラ：','Cam: ')+CAMS[camMode]};
 if(EN)$('#camBtn').textContent='Cam: '+CAMS[camMode];
 $('#langBtn').textContent=EN?'日本語':'English';
-$('#langBtn').onclick=()=>{store.set('lang',EN?'ja':'en');const u=new URL(location.href);u.searchParams.delete('lang');location.replace(u)};
+$('#langBtn').onclick=()=>{try{localStorage.setItem('yasai.lang',JSON.stringify(EN?'ja':'en'))}catch(e){};const u=new URL(location.href);u.searchParams.delete('lang');location.replace(u)};
 cv.onpointerdown=e=>{if(state==='fight'&&tachi&&!revealing){drag={x:e.clientX,y:e.clientY,dx:0,dy:0,t:performance.now()};cv.setPointerCapture(e.pointerId)}};
 cv.onpointermove=e=>{if(drag){drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y}};
 cv.onpointercancel=()=>drag=null;
