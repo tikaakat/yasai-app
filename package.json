@@ -6,7 +6,8 @@
     "dev": "wrangler dev",
     "db:init:local": "wrangler d1 execute yasai-sumo --local --file=server/schema.sql",
     "db:init": "wrangler d1 execute yasai-sumo --remote --file=server/schema.sql",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "build:portal": "node server/build-portal.mjs"
   },
   "devDependencies": {
     "wrangler": "4.150.0"
