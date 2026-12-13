@@ -122,7 +122,7 @@ button.main{background:#e8742c;color:#fff}
 </style>
 </head>
 <body>
-<script>(function(){var q=new URLSearchParams(location.search).get('lang'),s=null;try{s=JSON.parse(localStorage.getItem('yasai.lang'))}catch(e){}var l=q==='en'||q==='ja'?q:s==='en'||s==='ja'?s:/^ja\b/i.test(navigator.language||'')?'ja':'en';window.LANG=l;document.documentElement.lang=l;if(l==='en')document.title='Veggie Sumo: Daikon Showdown'})()</script>
+<script>(function(){var q=new URLSearchParams(location.search).get('lang'),s=null;try{s=JSON.parse(localStorage.getItem('yasai.lang'))}catch(e){}var l=q==='en'||q==='ja'?q:s==='en'||s==='ja'?s:document.querySelector('meta[name=portal]')||!/^ja\b/i.test(navigator.language||'')?'en':'ja';window.LANG=l;document.documentElement.lang=l;if(l==='en')document.title='Veggie Sumo: Daikon Showdown'})()</script>
 <div id="splash"><div><img src="icon.png" alt=""><h1>野菜相撲</h1><h2>大根の陣</h2><p id="splashMsg">読み込み中…</p></div></div>
 <div id="top"><b>野菜相撲 大根の陣</b><span><button id="camBtn" style="font-size:13px;padding:8px 12px">カメラ：中継</button> <button id="sndBtn" style="font-size:13px;padding:8px 12px">音：あり</button> <button id="langBtn" style="font-size:13px;padding:8px 12px">English</button></span></div>
 <div id="msg"></div>
@@ -880,7 +880,7 @@ function revealRival(){
   let done=false;const fin=()=>{if(done)return;done=true;el.hidden=true;revealing=false;clearTimeout(t2)};
   const t1=setTimeout(()=>{
     el.querySelector('.q').outerHTML=`<img src="${thumbNow(rival)}" alt="">`;
-    el.querySelector('.nm').innerHTML=`「${esc(rival.name)}」<br><span style="font-size:17px">${title(rival)}</span> ${rarity(rival)}`;
+    el.querySelector('.nm').innerHTML=`${Q(esc(nm(rival.name)))}<br><span style="font-size:17px">${title(rival)}</span> ${rarity(rival)}`;
     sfx(t==='SSR'||t==='SR'?'win':'pop');if(t==='SSR'||t==='SR')crowdHype=1;
   },900), t2=setTimeout(fin,2400);
   el.onclick=()=>{clearTimeout(t1);if(!el.querySelector('img'))el.querySelector('.q').outerHTML=`<img src="${thumbNow(rival)}" alt="">`;fin()};
