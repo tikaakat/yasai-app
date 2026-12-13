@@ -53,7 +53,11 @@
 - `npm run build:portal` で作る。AdSense のコード・広告ID を外し、CrazyGames の SDK を入れる（`<meta name="portal" content="crazygames">`）。そのサイトでは CrazyGames の広告しか出せず、AdSense もよそのページの枠の中に出すのは規約違反のため。
 - ゲームサイト版はサーバーを使わず端末だけに保存。リワード広告は `portalAd()`（広告の間は音を止める。出せないときはごほうびなし）。`gameplayStart`/`gameplayStop` を取り組みの始まりと終わりに送る。シェア文にURLは入れない。
 - Poki は Web で独占になるので使わない。
-- 投稿には英語版が必須（未対応）。詳しくは `docs/PROMOTION.md`。
+- 投稿には英語版が必須 → 対応済み（下の「英語版」）。詳しくは `docs/PROMOTION.md`。
+- **英語版**（`public/index.html`）：言語は `?lang=en|ja` → 保存した設定（`yasai.lang`）→ ブラウザの言語（日本語以外は英語）の順で決まる。右上のボタンで切り替え。
+  - 文言は `L('日本語','English')`。決まり手・必殺技・擬音は `TX` の対応表（`tx()`）。品種の英語名は `daikon.js` の `e`
+  - 名前（例：練馬丸）・番付つきの名前はサーバーに日本語のまま保存し、表示のときに `nm()` でローマ字にする（Nerimamaru）
+  - 利用規約・プライバシーポリシーは日本語のまま（英語表示ではリンクに「(Japanese)」と出す）
 
 ## アクセス解析
 - Cloudflare Web Analytics（Cookie なし）。spia-net.com のゾーンの自動計測がゲームのページにも入る。管理画面でホスト名 `dosukoi.spia-net.com` で絞り込む。
@@ -74,5 +78,5 @@
 ## これからやること
 - H5 ゲーム広告の承認が出たら、`H5_REWARD = "on"` にして公開し、本物の広告が出るかを実機で確認する（テスト広告での動作は確認済み）
 - 利用者が1日数千人を超えそうなら、Workers の有料プラン（月5ドル）に切り替える
-- CrazyGames に出すなら、先に英語版を作る（`docs/PROMOTION.md`）。開発者アカウントは本人が作る
+- CrazyGames：開発者アカウントは本人が作り、`npm run build:portal` の zip を投稿する（英語版は対応済み）
 - 候補：倒した相手の対戦図鑑、大根以外の野菜（〇〇の陣）、回数パックの課金、品種の追加
