@@ -491,7 +491,7 @@ function outOfPulls(fn){
   const g=online&&srvGacha?{ads:srvGacha.ads,shares:srvGacha.shares||0}:gacha(), canAd=adsAvailable()&&g.ads<(online&&srvGacha?srvGacha.adsMax:ADS_PER_DAY);
   const canShare=(g.shares||0)<SHARES_PER_DAY;
   share$.innerHTML=`<div class="wrap"><p style="font-size:17px;font-weight:bold">${L('今日はもう抜けません','No more pulls today')}</p><p>${EN?`The field refills every day (${PULLS_PER_DAY} pulls a day)`:`畑は毎日0時に回復します（1日${PULLS_PER_DAY}回）`}</p><div class="sbtns" style="flex-direction:column">`
-   +(canShare?`<button class="main" id="shBtn">📣 ${EN?`Share: +${SHARE_BONUS} pull`:`シェアして ＋${SHARE_BONUS}回`}<small style="display:block;font-size:11px;font-weight:normal">${L('いまの大根を自慢すると、今日1回だけ','Show off your daikon (once a day)')}</small></button>`:'')
+   +(canShare?`<button class="main" id="shBtn">📣 ${EN?`Share: +${SHARE_BONUS} pulls`:`シェアして ＋${SHARE_BONUS}回`}<small style="display:block;font-size:11px;font-weight:normal">${L('いまの大根を自慢すると、今日1回だけ','Show off your daikon (once a day)')}</small></button>`:'')
    +(!adsAvailable()?'':canAd?`<button class="${canShare?'':'main'}" id="adBtn">▶ ${EN?`Watch an ad: +${AD_BONUS} pulls`:`広告を見て ＋${AD_BONUS}回`}<small style="display:block;font-size:11px;font-weight:normal">${EN?`${ADS_PER_DAY-g.ads} left today`:`今日あと${ADS_PER_DAY-g.ads}回まで`}</small></button>`:'<p>'+L('今日の広告ボーナスは使い切りました','No more ad bonuses today')+'</p>')
    +(hiryo()>=HIRYO_PULL?`<button id="hiBtn">${EN?`🌿 Use ${HIRYO_PULL} compost for 1 pull (have ${hiryo()})`:`🌿 肥料${HIRYO_PULL}で1回抜く（いま${hiryo()}）`}</button>`:`<p style="font-size:12px">${EN?`${HIRYO_PULL} compost = 1 pull (have ${hiryo()})`:`肥料が${HIRYO_PULL}たまると1回抜けます（いま${hiryo()}）`}</p>`)
    +`<button id="closeShare">${L('あとで','Later')}</button></div></div>`;
@@ -499,7 +499,7 @@ function outOfPulls(fn){
   const sb=share$.querySelector('#shBtn');
   if(sb)sb.onclick=()=>{share$.hidden=true;shareVeg(mine,async()=>{
     if(online){try{srvGacha=(await api('POST','/api/share')).gacha}catch(e){return netError(e)}}else{const g=gacha();g.shares=(g.shares||0)+1;g.bonus+=SHARE_BONUS;store.set('gacha',g)}
-    share$.hidden=true;msg(EN?`Thanks for sharing! +${SHARE_BONUS} pull`:`シェアありがとう！ 抜く回数 ＋${SHARE_BONUS}`);tryPull(fn)})};
+    share$.hidden=true;msg(EN?`Thanks for sharing! +${SHARE_BONUS} pulls`:`シェアありがとう！ 抜く回数 ＋${SHARE_BONUS}`);tryPull(fn)})};
   const hb=share$.querySelector('#hiBtn');if(hb)hb.onclick=()=>{share$.hidden=true;tryPull(fn,{hiryo:true})};
   if(canAd)share$.querySelector('#adBtn').onclick=()=>watchAd(async()=>{share$.hidden=true;if(online){try{srvGacha=(await api('POST','/api/ad')).gacha}catch(e){return netError(e)}}else{const g=gacha();g.ads++;g.bonus+=AD_BONUS;store.set('gacha',g)}tryPull(fn)});
 }
@@ -511,7 +511,7 @@ const ADS_CLIENT=(document.querySelector('meta[name=ads-client]')||{}).content||
 /* ゲームサイト（CrazyGames）版：server/build-portal.mjs が <meta name="portal"> と SDK を入れる。
    そのサイトでは AdSense も自前のサーバーも使わず、そのサイトの SDK の広告だけを使う（規約で他の広告は不可） */
 const PORTAL=(document.querySelector('meta[name=portal]')||{}).content||'';
-let CG=null, adMute=false;
+let CG=null, adMute=false, cgAdsOff=false;
 async function initPortal(){
   if(PORTAL!=='crazygames'||!window.CrazyGames)return;
   try{await window.CrazyGames.SDK.init();const env=window.CrazyGames.SDK.environment;if(env==='crazygames'||env==='local'){CG=window.CrazyGames.SDK;useCgData()}}
@@ -540,7 +540,7 @@ function loadAds(){
 /* 広告ボタンを出せるか：本物の広告ID があるか、サーバーなしの動作確認のとき */
 /* リワード広告（H5 ゲーム広告）を出せるか：承認されて H5_REWARD が on のとき。サーバーなしの動作確認では仮の広告 */
 const H5_ON=((document.querySelector('meta[name=h5-reward]')||{}).content||'')==='on';
-const adsAvailable=()=>PORTAL?!!CG:(adsReal&&H5_ON)||!online;
+const adsAvailable=()=>PORTAL?!!CG&&!cgAdsOff:(adsReal&&H5_ON)||!online;
 function watchAd(done){
   if(PORTAL)return portalAd(done);
   if(adsReal)return realAd(done);
@@ -570,7 +570,9 @@ function portalAd(done){
   try{CG.ad.requestAd('rewarded',{
     adStarted:()=>audioPause(true),
     adFinished:()=>{audioPause(false);share$.hidden=true;done()},
-    adError:()=>{audioPause(false);share$.innerHTML='<div class="wrap"><p>'+L('いまは見られる広告がありません。少し時間をおいて試してね','No ads available right now. Please try again later.')+'</p><div class="sbtns"><button id="adX">'+L('閉じる','Close')+'</button></div></div>';share$.querySelector('#adX').onclick=()=>share$.hidden=true}})}
+    adError:e=>{audioPause(false);const c=(e&&e.code)||'other';console.warn('portal ad',e);if(c==='adsDisabled')cgAdsOff=true;
+      const t=c==='adsDisabled'?L('このサイトでは、いまは広告を見られません','Ads are not available here right now.'):c==='adCooldown'?L('広告は少し時間をおいてから見られます','Please wait a few minutes before the next ad.'):c==='adblock'?L('広告ブロックを止めると見られます','Please turn off your ad blocker to watch an ad.'):L('いまは見られる広告がありません。少し時間をおいて試してね','No ads available right now. Please try again later.');
+      share$.innerHTML='<div class="wrap"><p>'+t+'</p><p style="font-size:11px;color:#8a7c68">('+esc(c)+')</p><div class="sbtns"><button id="adX">'+L('閉じる','Close')+'</button></div></div>';share$.querySelector('#adX').onclick=()=>share$.hidden=true}})}
   catch(e){audioPause(false);share$.hidden=true}
 }
 /* 準備画面の下のディスプレイ広告（ごほうびとは結びつけない。AdSense の規約で「見たらごほうび」は禁止） */
