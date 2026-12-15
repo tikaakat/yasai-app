@@ -528,6 +528,8 @@ function useCgData(){
     if(d.getItem('yasai.box')==null&&SAVE)for(let i=0;i<SAVE.length;i++){const k=SAVE.key(i);if(k&&k.startsWith('yasai.')&&k!=='yasai.lang')d.setItem(k,SAVE.getItem(k))}
     SAVE=d}catch(e){console.warn('data module',e)}
 }
+/* 遊んでいる間（畑で抜く・対戦）を SDK に知らせる。同じ合図を続けて送らない */
+let cgPlaying=false;const cgPlay=on=>{if(on!==cgPlaying){cgPlaying=on;cgGame(on?'gameplayStart':'gameplayStop')}};
 const cgGame=f=>{try{if(CG)CG.game[f]()}catch(e){}};
 const cgMuted=()=>{try{return!!(CG&&CG.game.settings&&CG.game.settings.muteAudio)}catch(e){return false}};
 const adsReal=/^ca-pub-\d+$/.test(ADS_CLIENT);
@@ -591,6 +593,7 @@ function showMenuAd(){
 }
 let boxSort='new', boxPick=null, teamSel=0, swapNew=null;
 function menu(view){
+  cgPlay(false);
   hideSplash();clear();state='menu';soil.visible=false;showStage(true);msg('');buttons([]);$('#card').hidden=true;$('#meter').hidden=true;
   mine=activeD();if(!mine)return field(true);
   const mm=$('#menu');mm.hidden=false;showMenuAd();const m=$('#menuBody');const y=mm.scrollTop, again=v=>{menu(v);mm.scrollTop=y};
@@ -699,6 +702,7 @@ const msg=t=>$('#msg').textContent=t;
 function buttons(list){const b=$('#btns');b.innerHTML='';for(const[t,f,c]of list){const x=document.createElement('button');x.textContent=t;x.className=c||'';x.onclick=f;b.appendChild(x)}return b}
 function clear(){$('#menu').hidden=true;$('#reveal').hidden=true;revealing=false;crowdHype=0;$('#cutin').hidden=true;fx$.innerHTML='';onos.length=0;evs.length=0;zoomKick=0;$('#crit').hidden=true;slowHit=0;$('#hp').hidden=true;$('#kimarite').hidden=true;slow=0;for(const f of[me,foe])if(f)scene.remove(f.o);me=foe=null;if(buried){scene.remove(buried);buried=null}dirt.forEach(p=>scene.remove(p.m));dirt=[];arrow.visible=false;drag=null}
 function field(first,preset){
+  cgPlay(true);
   hideSplash();clear();state='field';pull=0;holding=false;mine=preset||roll(null,!!first);soil.visible=true;showStage(false);$('#card').hidden=true;$('#meter').hidden=false;
   buried=build(mine);scene.add(buried);msg(L('下のボタンを長押しして抜こう','Press and hold the button to pull'));
   const b=buttons([[L('長押しで抜く','Hold to pull'),null,'main hold']]).firstChild;
@@ -745,7 +749,7 @@ function fighter(d,x,z){
 }
 const cpuLevel=()=>mode==='banzuke'?BZ_LV[bzI]:mode==='daily'?2:mode==='team'?Math.min(2,level+(team.i>=3?1:0)):mode==='streak'?Math.min(2,level+Math.floor(wins/3)):level;
 function battle(){
-  cgGame('gameplayStart');
+  cgPlay(true);
   const keep=mine;clear();state='fight';clock=0;soil.visible=false;showStage(true);camReset=true;$('#card').hidden=true;$('#meter').hidden=true;$('#hp').hidden=false;
   frames=[];endAt=0;
   me=fighter(keep,0,2.1);foe=fighter(rival,0,-2.1);tachi=true;tachiT=0;msgT=0;
@@ -777,7 +781,7 @@ function kimarite(loser,winner,out){
 }
 function finish(win,out){
   const loser=win?foe:me, winner=win?me:foe, km=tx(kimarite(loser,winner,out));
-  cgGame('gameplayStop');
+  cgPlay(false);
   const prev=wins;state='end';endAt=performance.now();slow=1.3;wins=win?wins+1:0;
   if(mode==='streak'&&wins>best){best=wins;store.set('best',best)}
   if(mode==='daily'&&win){const dl=store.get('daily',{});dl[today()]=true;store.set('daily',dl)}
