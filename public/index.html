@@ -476,7 +476,8 @@ function dailyRival(){
    いまは端末保存。サーバー導入後はサーバー側で数える */
 const PULLS_PER_DAY=5, AD_BONUS=3, ADS_PER_DAY=5, SHARE_BONUS=3, SHARES_PER_DAY=1;
 function gacha(){const g=store.get('gacha',{});if(g.day!==today())return{day:today(),used:0,bonus:0,ads:0};return g}
-const pullsLeft=()=>{if(online&&srvGacha)return srvGacha.left;const g=gacha();return PULLS_PER_DAY+g.bonus-g.used};
+/* CrazyGames 版は抜く回数の上限なし（あちらの広告は SDK 任せで、回数で区切る必要がないため）。dosukoi は1日5回のまま */
+const pullsLeft=()=>{if(PORTAL)return Infinity;if(online&&srvGacha)return srvGacha.left;const g=gacha();return PULLS_PER_DAY+g.bonus-g.used};
 /* fn(大根) を呼ぶ。サーバーにつながっていればサーバーで抽選する */
 async function tryPull(fn,opt){
   if(!online){if(!opt&&pullsLeft()<=0)return outOfPulls(fn);if(opt&&opt.hiryo)addHiryo(-HIRYO_PULL);else{const g=gacha();g.used++;store.set('gacha',g)}lastPull=null;return fn(null)}
@@ -639,7 +640,7 @@ function menu(view){
   const dw=store.get('daily',{})[today()], bl=box().length;
   m.innerHTML=`<div class="wrap"><div class="head"><b>${L('野菜相撲 大根の陣','Veggie Sumo: Daikon Showdown')}</b></div>`
    +`<button class="daily" data-a="daily">📅 ${L('今日の横綱に挑む','Daily Yokozuna challenge')} ${dw?L('✅ 勝利済み','✅ Won'):''}<small>${L('全員が同じ相手。今日勝てるのは何人？（土俵・CPU「強」で固定）','Same opponent for everyone today. How many can win? (Dohyo, CPU: Hard)')}</small></button>`
-   +pcard(mine,'',EN?`You (${wl(mine)})`:`自分（${wl(mine)}）`,`<button data-a="field">🌱 ${EN?`Pull from the field (${Math.max(0,pullsLeft())} left)`:`畑で抜く（あと${Math.max(0,pullsLeft())}回）`}</button><button data-a="box">🎒 ${L('手持ち','Box')} ${bl}/${BOX_MAX}</button>`)
+   +pcard(mine,'',EN?`You (${wl(mine)})`:`自分（${wl(mine)}）`,`<button data-a="field">🌱 ${EN?(pullsLeft()===Infinity?'Pull from the field':`Pull from the field (${Math.max(0,pullsLeft())} left)`):(pullsLeft()===Infinity?'畑で抜く':`畑で抜く（あと${Math.max(0,pullsLeft())}回）`)}</button><button data-a="box">🎒 ${L('手持ち','Box')} ${bl}/${BOX_MAX}</button>`)
    +`<section class="pc foe hide"><div class="who"><span>${L('相手','Opponent')}</span><span>？？？</span></div><div class="body"><div class="q">？</div><div class="spec" style="text-align:left;font-size:13px">${L('誰が出てくるかは、土俵に上がるまでのお楽しみ。<br>レアな相手ほど手ごわい。','Your opponent is a surprise until the bout.<br>Rarer ones are tougher.')}</div></div><div class="tools"><span style="align-self:center;font-size:13px;color:#8a7c68">${L('CPUの強さ','CPU level')}</span><div class="seg">`+(EN?['Easy','Normal','Hard']:['弱','普','強']).map((t,i)=>`<button data-l="${i}" aria-pressed="${i===level}" class="${i===level?'sel':''}">${t}</button>`).join('')+'</div></div></section>'
    +'<div class="stages">'+STAGES.map((t,i)=>`<button data-s="${i}" aria-pressed="${i===stage}" class="${i===stage?'sel':''}">${t.name}<small>${t.note}</small></button>`).join('')+'</div>'
    +`<div class="modes"><button data-a="vs" style="background:#d9582b">VS CPU<small>${L('誰が出るかお楽しみの1番勝負','Win streak vs surprise opponents')}</small></button><button data-a="banzuke" style="background:#3f8f3a">${L('番付チャレンジ','Rank challenge')}<small>${L('序ノ口→横綱の10番。最高位：','10 bouts, Jonokuchi to Yokozuna. Best: ')}${(b=>b>=0?RANKS[b]:L('まだなし','none yet'))(store.get('bz',{best:-1}).best)}${store.get('bz',{}).clears?(EN?`・Yokozuna beaten ×${store.get('bz',{}).clears}`:`・横綱撃破${store.get('bz',{}).clears}回`):''}</small></button><button data-a="team" style="background:#7a2a8c" ${bl<5?'disabled':''}>${L('団体戦','Team battle')}<small>${bl<5?(EN?`Unlocks with 5 in your box (${5-bl} more)`:`手持ちが5体で解放（あと${5-bl}体）`):L('先鋒〜大将の5人で勝負','5 vs 5')}</small></button><button data-a="dex" style="background:#7a5030">${L('野菜図鑑','Veggie Dex')}<small>${VARIETIES.filter(v=>store.get('dex2',{})[v.id]).length}/${VARIETIES.length}${L(' 種','')}</small></button><button data-a="share" style="background:#3a7bd5;grid-column:1/-1">📸 ${L('大根を自慢','Show off your daikon')}<small>${L('画像つきでシェア','Share with a picture')}</small></button></div>${online?'<p class="spec" style="margin-top:12px"><button data-a="transfer" style="font-size:13px;padding:8px 14px">🔁 '+L('機種変更（引き継ぎ）','Move to a new device')+'</button></p>':'<p class="spec" style="margin-top:12px">'+L('この画面ではデータは端末だけに保存されます','Data is saved on this device only')+'</p>'}<p class="spec"><a href="terms.html" target="_blank">${L('利用規約・出現率','Terms & drop rates (Japanese)')}</a>　<a href="privacy.html" target="_blank">${L('プライバシーポリシー','Privacy policy (Japanese)')}</a></p></div>`;
@@ -719,7 +720,7 @@ function got(){
   const v=vOf(mine);
   msg((EN?{ougon:'It is GLOWING!!!',niji:'R-rainbow?!',ningen:'…it has hands?!',mitsumata:'Three legs!!',futamata:'It has legs!!',sakurajima:'HUGE!',radish:'Is this a daikon…?',ojisan:'An old man…?',hana:'It is blooming!',kuro:'Pitch black!',moriguchi:'S-so long…!',chigire:'It snapped…',happa:'Just leaves…'}:{ougon:'ひ、光ってる！！！',niji:'に、虹色！？',ningen:'…手がある！？',mitsumata:'足が3本ある！！',futamata:'足がある！！',sakurajima:'でっっか！',radish:'これ大根…？',ojisan:'おじさん…？',hana:'花が咲いてる！',kuro:'まっくろ！',moriguchi:'な、長い…！',chigire:'ちぎれた…',happa:'葉っぱだけ…'})[v.id]||L('抜けた！','Got one!'));
   if(v.t==='SR'||v.t==='SSR')sfx('win');else if(v.t==='B')sfx('lose');
-  const again=[EN?`Pull again (${Math.max(0,pullsLeft())} left)`:`抜き直す（残り${Math.max(0,pullsLeft())}）`,()=>tryPull(d=>field(false,d))];
+  const again=[pullsLeft()===Infinity?L('抜き直す','Pull again'):EN?`Pull again (${Math.max(0,pullsLeft())} left)`:`抜き直す（残り${Math.max(0,pullsLeft())}）`,()=>tryPull(d=>field(false,d))];
   /* 葉っぱだけは戦えない */
   const back=activeD()?[[L('準備画面へ','Menu'),()=>menu()]]:[];
   if(mine.leafOnly){buttons([[again[0],again[1],'main']].concat(back));return}
