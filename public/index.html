@@ -95,6 +95,10 @@ button.main{background:#e8742c;color:#fff}
 .daily{display:block;width:100%;margin:0 0 10px;padding:14px;background:#3a2a18!important;color:#fff!important;text-align:left}
 .daily small{display:block;font-size:11px;font-weight:normal;opacity:.85}
 #menu{position:fixed;inset:0;background:#f4efe2;overflow-y:auto;z-index:2;padding:10px 12px 20px}
+/* 準備画面の間も右上のボタン（音・言語）を押せるように：帯を手前に出し、準備画面はその下から */
+body:has(#menu:not([hidden])) #top{z-index:3;background:#f4efe2;height:34px}
+body:has(#menu:not([hidden])) #top b{display:none}
+body:has(#menu:not([hidden])) #menu{top:54px;padding-top:0}
 #menu .wrap{max-width:440px;margin:auto}
 #menuAd{max-width:440px;margin:28px auto 0;text-align:center}#menuAd small{display:block;font-size:11px;color:#8a7c68;margin-bottom:4px}
 #menu .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
