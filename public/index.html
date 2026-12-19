@@ -47,6 +47,12 @@ button.main{background:#e8742c;color:#fff}
 #splash h1{margin:8px 0 2px;font:900 40px/1.1 serif;color:#fff;-webkit-text-stroke:7px #3a2a18;paint-order:stroke fill}
 #splash h2{margin:0;font:900 24px serif;color:#ffd84a;-webkit-text-stroke:5px #3a2a18;paint-order:stroke fill}
 #splash p{margin-top:14px;font-weight:bold;color:#3a2a18}
+button.push{font-size:20px;padding:14px 36px;background:#8a7c68;color:#fff;transition:transform .08s}button.push.ready{background:#e8742c}button.push.go{background:#d9582b;animation:pushGo .35s infinite alternate}button.push:active{transform:scale(.94)}
+@keyframes pushGo{to{transform:scale(1.12);box-shadow:0 0 0 6px #ffd84a88}}
+#finger{position:fixed;z-index:2;pointer-events:none;font-size:46px;transform:translate(-30%,-10%);animation:finger 1.6s infinite;filter:drop-shadow(0 2px 2px #0006)}
+@keyframes finger{0%{transform:translate(-30%,-10%) scale(1.15);opacity:0}12%{opacity:1;transform:translate(-30%,-10%) scale(1)}60%{transform:translate(-30%,110px);opacity:1}75%{transform:translate(-30%,110px);opacity:0}100%{opacity:0}}
+.pplay{display:block;width:100%;font-size:26px;padding:18px;margin:4px 0 12px;background:#d9582b;color:#fff;border-radius:18px}.pplay small{display:block;font-size:13px;font-weight:normal;opacity:.9}
+details.more{margin:12px 0}details.more>summary{cursor:pointer;font-weight:bold;padding:12px;background:#fff8;border-radius:12px;list-style:none;text-align:center}details.more>summary::-webkit-details-marker{display:none}
 @keyframes bob{50%{transform:translateY(-10px) rotate(4deg)}}
 #reveal{position:fixed;inset:0;z-index:3;display:grid;place-items:center;background:#1a100899}
 #reveal .rv{width:min(300px,80vw);background:#fffdf6;border-radius:18px;padding:14px;text-align:center;box-shadow:0 10px 30px #0006;animation:rvIn .35s ease-out}
@@ -135,6 +141,7 @@ body:has(#menu:not([hidden])) #menu{top:54px;padding-top:0}
 <div id="fx"></div>
 <div id="busy" hidden><div><span>🌱</span>畑へ向かっています…</div></div>
 <div id="you" hidden>あなた</div>
+<div id="finger" hidden>👆</div>
 <div id="reveal" hidden></div>
 <div id="cutin" hidden><small></small><b></b></div>
 <div id="menu" hidden><div id="menuBody"></div><div id="menuAd" hidden><small>スポンサーリンク</small></div></div>
@@ -381,7 +388,7 @@ const TX={へたり込み:'Exhaustion',勇み足:'Isamiashi',踏み切り:'Fumik
   ゴールデンタックル:'Golden Tackle',黒い弾丸:'Black Bullet',長槍突き:'Long Spear',ダブルアタック:'Double Attack',二段蹴り:'Double Kick',三段突き:'Triple Thrust',レインボーラッシュ:'Rainbow Rush',ひげ根ムチ:'Root Whip',
   クリスタルガード:'Crystal Guard',雪のかまくら:'Snow Fort',メガネビーム:'Glasses Beam',夜光ビーム:'Glow Beam',電車道:'Express Train',オヤジの説教:'Old Man Lecture',花吹雪:'Petal Storm',
   'ズガーン！！':'KABOOM!!',ズザザザ:'SKRRR',ガガガッ:'RATATAT','ズシーン！！':'THOOM!!','いち！':'One!','にの！':'Two!','ビビビッ！':'ZZZAP!',バシッ:'WHAP',パァン:'SMACK',ベチッ:'SLAP',ドスッ:'THUD',
-  'ドゴォッ！！':'WHAM!!','ドンッ！':'BAM!','バチン！':'POW!',ゴツッ:'BONK',ドサッ:'FLOP','ふんばり！':'Hold on!','のこった！':'Nokotta!','つんのめった！':'Stumbled!','相手が変化した！':'They sidestepped!'};
+  'ドゴォッ！！':'WHAM!!','ドンッ！':'BAM!','バチン！':'POW!',ゴツッ:'BONK',ドサッ:'FLOP','ふんばり！':'Hold on!','のこった！':'Nokotta!','つんのめった！':'Stumbled!','相手が変化した！':'They sidestepped!','いい押し！':'Great push!','押し！':'Push!'};
 const tx=t=>EN&&TX[t]||t;
 /* 保存先：ふだんは端末（localStorage）。CrazyGames 版では SDK のデータモジュール（ログイン中はアカウントに保存。使い方は localStorage と同じ） */
 let SAVE=null;try{SAVE=localStorage}catch(e){}
@@ -519,7 +526,7 @@ const PORTAL=(document.querySelector('meta[name=portal]')||{}).content||'';
 let CG=null, adMute=false, cgAdsOff=false;
 async function initPortal(){
   if(PORTAL!=='crazygames'||!window.CrazyGames)return;
-  try{await window.CrazyGames.SDK.init();const env=window.CrazyGames.SDK.environment;if(env==='crazygames'||env==='local'){CG=window.CrazyGames.SDK;useCgData()}}
+  try{await window.CrazyGames.SDK.init();const env=window.CrazyGames.SDK.environment;if(env==='crazygames'||env==='local'){CG=window.CrazyGames.SDK;cgGame('loadingStart');useCgData()}}
   catch(e){console.warn('portal sdk',e)}
 }
 /* データモジュールに切り替える。初めてなら、この端末にある保存を移す。投稿画面で Progress Save を選んでいないと使えないので、そのときは端末に保存 */
@@ -591,7 +598,7 @@ function showMenuAd(){
   box.insertAdjacentHTML('beforeend',`<ins class="adsbygoogle" style="display:inline-block;width:300px;height:250px" data-ad-client="${ADS_CLIENT}" data-ad-slot="${MENU_SLOT}"></ins>`);
   try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch(e){}
 }
-let boxSort='new', boxPick=null, teamSel=0, swapNew=null;
+let boxSort='new', boxPick=null, teamSel=0, swapNew=null, moreOpen=false;
 function menu(view){
   cgPlay(false);
   hideSplash();clear();state='menu';soil.visible=false;showStage(true);msg('');buttons([]);$('#card').hidden=true;$('#meter').hidden=true;
@@ -645,7 +652,18 @@ function menu(view){
     return;
   }
   const dw=store.get('daily',{})[today()], bl=box().length;
-  m.innerHTML=`<div class="wrap"><div class="head"><b>${L('野菜相撲 大根の陣','Veggie Sumo: Daikon Showdown')}</b></div>`
+  if(PORTAL){
+    /* CrazyGames 版：大きな「Play」を主役に。ほかのモードや設定は「More」にまとめる */
+    const bzb=store.get('bz',{best:-1});
+    m.innerHTML=`<div class="wrap"><button class="pplay" data-a="vs">▶ ${L('対戦する','PLAY')}<small>${L('誰が出るかお楽しみの1番勝負','Next surprise opponent')}</small></button>`
+     +pcard(mine,'',EN?`You (${wl(mine)})`:`自分（${wl(mine)}）`,`<button data-a="field">🌱 ${L('畑で抜く','Pull a new daikon')}</button><button data-a="box">🎒 ${L('手持ち','Box')} ${bl}/${BOX_MAX}</button>`)
+     +`<details class="more"${moreOpen?' open':''}><summary>${L('ほかのモード・設定 ▾','More modes & settings ▾')}</summary>`
+     +`<button class="daily" data-a="daily" style="margin-top:10px">📅 ${L('今日の横綱に挑む','Daily Yokozuna challenge')} ${dw?L('✅ 勝利済み','✅ Won'):''}<small>${L('全員が同じ相手（土俵・CPU「強」で固定）','Same opponent for everyone today (Dohyo, CPU: Hard)')}</small></button>`
+     +`<div class="modes"><button data-a="banzuke" style="background:#3f8f3a">${L('番付チャレンジ','Rank challenge')}<small>${L('最高位：','Best: ')}${bzb.best>=0?RANKS[bzb.best]:L('まだなし','none yet')}</small></button><button data-a="team" style="background:#7a2a8c" ${bl<5?'disabled':''}>${L('団体戦','Team battle')}<small>${bl<5?(EN?`Unlocks with 5 in your box (${5-bl} more)`:`手持ち5体で解放（あと${5-bl}体）`):L('5人で勝負','5 vs 5')}</small></button><button data-a="dex" style="background:#7a5030">${L('野菜図鑑','Veggie Dex')}<small>${VARIETIES.filter(v=>store.get('dex2',{})[v.id]).length}/${VARIETIES.length}</small></button><button data-a="share" style="background:#3a7bd5">📸 ${L('大根を自慢','Show off')}<small>${L('画像つきでシェア','Share a picture')}</small></button></div>`
+     +`<p class="spec" style="margin:12px 0 4px">${L('CPUの強さ','CPU level')}</p><div class="seg" style="justify-content:center;display:flex">`+(EN?['Easy','Normal','Hard']:['弱','普','強']).map((t,i)=>`<button data-l="${i}" aria-pressed="${i===level}" class="${i===level?'sel':''}">${t}</button>`).join('')+'</div>'
+     +'<p class="spec" style="margin:12px 0 4px">'+L('土俵','Ring')+'</p><div class="stages">'+STAGES.map((t,i)=>`<button data-s="${i}" aria-pressed="${i===stage}" class="${i===stage?'sel':''}">${t.name}<small>${t.note}</small></button>`).join('')+'</div></details></div>';
+    const det=m.querySelector('details.more');det.ontoggle=()=>moreOpen=det.open;
+  }else m.innerHTML=`<div class="wrap"><div class="head"><b>${L('野菜相撲 大根の陣','Veggie Sumo: Daikon Showdown')}</b></div>`
    +`<button class="daily" data-a="daily">📅 ${L('今日の横綱に挑む','Daily Yokozuna challenge')} ${dw?L('✅ 勝利済み','✅ Won'):''}<small>${L('全員が同じ相手。今日勝てるのは何人？（土俵・CPU「強」で固定）','Same opponent for everyone today. How many can win? (Dohyo, CPU: Hard)')}</small></button>`
    +pcard(mine,'',EN?`You (${wl(mine)})`:`自分（${wl(mine)}）`,`<button data-a="field">🌱 ${EN?(pullsLeft()===Infinity?'Pull from the field':`Pull from the field (${Math.max(0,pullsLeft())} left)`):(pullsLeft()===Infinity?'畑で抜く':`畑で抜く（あと${Math.max(0,pullsLeft())}回）`)}</button><button data-a="box">🎒 ${L('手持ち','Box')} ${bl}/${BOX_MAX}</button>`)
    +`<section class="pc foe hide"><div class="who"><span>${L('相手','Opponent')}</span><span>？？？</span></div><div class="body"><div class="q">？</div><div class="spec" style="text-align:left;font-size:13px">${L('誰が出てくるかは、土俵に上がるまでのお楽しみ。<br>レアな相手ほど手ごわい。','Your opponent is a surprise until the bout.<br>Rarer ones are tougher.')}</div></div><div class="tools"><span style="align-self:center;font-size:13px;color:#8a7c68">${L('CPUの強さ','CPU level')}</span><div class="seg">`+(EN?['Easy','Normal','Hard']:['弱','普','強']).map((t,i)=>`<button data-l="${i}" aria-pressed="${i===level}" class="${i===level?'sel':''}">${t}</button>`).join('')+'</div></div></section>'
@@ -737,7 +755,7 @@ function got(){
     const h=HIRYO[v.t];msg(EN?`Your box is full (${BOX_MAX})!`:`手持ちがいっぱい（${BOX_MAX}体）！`);
     buttons([[L('手持ちと入れ替える','Swap with one in the box'),()=>{swapNew=mine;boxPick=null;menu('box')},'main'],[EN?`Compost it (+${h})`:`肥料にする（+${h}）`,async()=>{if(online){try{applyState((await api('POST','/api/pending',{action:'compost'})).state)}catch(e){return netError(e)}}else addHiryo(h);msg(EN?`Compost +${h} (now ${hiryo()})`:`肥料 +${h}（いま${hiryo()}）`);buttons([again].concat(back))}],again]);return}
   if(!lastPull)addBox(mine);
-  buttons([[L('この子で戦う','Fight with this one'),()=>{setActive(mine.uid);menu()},'main'],again,[L('📸 自慢','📸 Brag'),()=>shareVeg(mine)]].concat(back.length?[[L('手持ちに入れて戻る','Keep it and go back'),()=>menu()]]:[]));
+  buttons([[L('この子で戦う','Fight with this one'),()=>{setActive(mine.uid);if(PUSHBTN){mine=activeD();mode='vs';wins=0;rival=roll(null,true);battle()}else menu()},'main'],again,[L('📸 自慢','📸 Brag'),()=>shareVeg(mine)]].concat(back.length?[[L('手持ちに入れて戻る','Keep it and go back'),()=>menu()]]:[]));
 }
 function fighter(d,x,z){
   /* 外側：傾き・位置・つぶれ（世界軸）、内側：相手の方を向く */
@@ -745,16 +763,17 @@ function fighter(d,x,z){
   body.rotation.y=Math.atan2(-x,-z);
   const wide=d.thick*(d.legs?1.25+.15*d.legs:1)*(d.wide||1);
   return{d,o,body,x,z,vx:0,vz:0,tx:0,tz:0,wx:0,wz:0,m:.5+d.kg,rad:d.thick+d.len*.09,
-    stab:clamp(.55+wide*1.5-d.len*.1+(d.root||0),.45,2.2),cd:0,mood:0,fall:0,hop:0,hitT:-9,hitV:0,brace:0,braceCd:0,dodgeT:-9,st:1,lunge:0,lungeT:0,henkaT:0,slapA:0,slapT:R(.3,.6),sp:0,special:null,spin:0,trail:0};
+    stab:clamp(.55+wide*1.5-d.len*.1+(d.root||0),.45,2.2),cd:0,mood:0,fall:0,hop:0,hitT:-9,hitV:0,brace:0,braceCd:0,dodgeT:-9,st:1,lunge:0,lungeT:0,henkaT:0,slapA:0,slapT:R(.3,.6),sp:0,special:null,spin:0,trail:0,pushCd:0,boostT:-9};
 }
-const cpuLevel=()=>mode==='banzuke'?BZ_LV[bzI]:mode==='daily'?2:mode==='team'?Math.min(2,level+(team.i>=3?1:0)):mode==='streak'?Math.min(2,level+Math.floor(wins/3)):level;
+const cpuLevel=()=>tutorial?0:mode==='banzuke'?BZ_LV[bzI]:mode==='daily'?2:mode==='team'?Math.min(2,level+(team.i>=3?1:0)):mode==='streak'?Math.min(2,level+Math.floor(wins/3)):level;
 function battle(){
-  cgPlay(true);
+  cgPlay(true);hideSplash();
   const keep=mine;clear();state='fight';clock=0;soil.visible=false;showStage(true);camReset=true;$('#card').hidden=true;$('#meter').hidden=true;$('#hp').hidden=false;
   frames=[];endAt=0;
   me=fighter(keep,0,2.1);foe=fighter(rival,0,-2.1);tachi=true;tachiT=0;msgT=0;
   $('#hpN1').textContent=L('あなた：','You: ')+nm(mine.name);$('#hpN2').textContent=L('相手：','Opp: ')+nm(rival.name);
-  intro=EN?(mode==='banzuke'?`${RANKS[bzI]} bout ${Q(nm(rival.name.split(' ').pop()))}`:mode==='team'?`${POS[team.i]} bout (${team.score[0]}-${team.score[1]}) ${Q(nm(rival.name))}`:mode==='daily'?`Today's Yokozuna ${Q(nm(rival.name.slice(3)))}`:mode==='streak'&&wins?`Bout ${wins+1} ${Q(nm(rival.name))}`:Q(nm(rival.name))):mode==='banzuke'?`${RANKS[bzI]}戦「${rival.name.split(' ').pop()}」`:mode==='team'?`${POS[team.i]}戦（${team.score[0]}-${team.score[1]}）「${rival.name}」`:mode==='daily'?`今日の横綱「${rival.name.slice(3)}」`:mode==='streak'&&wins?`${wins+1}番目「${rival.name}」`:`「${rival.name}」`;buttons([[L('やめる','Quit'),()=>menu()]]);
+  intro=EN?(mode==='banzuke'?`${RANKS[bzI]} bout ${Q(nm(rival.name.split(' ').pop()))}`:mode==='team'?`${POS[team.i]} bout (${team.score[0]}-${team.score[1]}) ${Q(nm(rival.name))}`:mode==='daily'?`Today's Yokozuna ${Q(nm(rival.name.slice(3)))}`:mode==='streak'&&wins?`Bout ${wins+1} ${Q(nm(rival.name))}`:Q(nm(rival.name))):mode==='banzuke'?`${RANKS[bzI]}戦「${rival.name.split(' ').pop()}」`:mode==='team'?`${POS[team.i]}戦（${team.score[0]}-${team.score[1]}）「${rival.name}」`:mode==='daily'?`今日の横綱「${rival.name.slice(3)}」`:mode==='streak'&&wins?`${wins+1}番目「${rival.name}」`:`「${rival.name}」`;if(PUSHBTN){const pb=buttons([[L('押す！','PUSH!'),null,'push hold'],[L('やめる','Quit'),()=>menu()]]).firstChild;pb.onpointerdown=e=>{e.preventDefault();playerPush()};pb.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(tachi&&!revealing)autoTachi();else playerPush()}}}
+  else buttons([[L('やめる','Quit'),()=>menu()]]);
   if(!simQuiet)revealRival();
 }
 function dash(f,dx,dz,power){
@@ -788,6 +807,7 @@ function finish(win,out){
   /* 今日の横綱：その日の勝ち負けの並び（シェア用。勝つまで記録） */
   if(mode==='daily'){const dt=store.get('dailyTry',{});if(dt.day!==today()){dt.day=today();dt.log=''}if(!dt.log.includes('o'))dt.log+=win?'o':'x';store.set('dailyTry',dt)}
   if(!simQuiet&&mine.uid)recordBout(mine,win);
+  if(PUSHBTN&&!simQuiet)store.set('nb',store.get('nb',0)+1);
   setMood(loser.o,'down');
   /* 吹っ飛び：会心・必殺技・強い突き出しで決まると、回転しながら場外へ飛んでいく */
   const big=clock-(winner.critT||-9)<1.5||winner.special||clock-(winner.spEnd||-9)<1||(out&&loser.hitV>3.5);
@@ -795,6 +815,8 @@ function finish(win,out){
   if(!simQuiet){crowdHype=1;sfx('cheer',1);setTimeout(()=>zabuton(win&&({SR:1,SSR:1}[vOf(rival).t]||mode==='daily')?26:big?14:6),500)}
   /* 決着の瞬間の体力をゲージに反映（最後の1コマが描かれないことがあるため） */
   for(const[f,i]of[[me,1],[foe,2]]){const e=$('#hp'+i);e.style.width=f.st*100+'%';e.classList.toggle('low',f.st<.25)}
+  /* 横長の低い画面（CrazyGames の 800×450 など）では、決まり手と重なるので体力ゲージを隠す */
+  if(PORTAL&&innerHeight<560)$('#hp').hidden=true;
   if(mode==='team'){team.log.push(win);team.score[win?0:1]++}
   /* 自分から負ける決まり手（へたり込み・勇み足など）は、負けた側を主語にする */
   const selfLoss=SELF_LOSS.map(tx).includes(km);
@@ -815,6 +837,11 @@ function finish(win,out){
     else buttons((bzAd?[]:adsAvailable()?[[L('▶ 広告を見て再挑戦（1回）','▶ Watch an ad to retry (once)'),()=>watchAd(()=>{bzAd=true;share$.hidden=true;battle()}),'main']]:[[L('📣 シェアして再挑戦（1回）','📣 Share to retry (once)'),()=>shareResult(()=>{bzAd=true;share$.hidden=true;battle()}),'main']]).concat([[L('序ノ口から','From Jonokuchi'),startBanzuke,bzAd?'main':''],mv,sh,[L('準備画面へ','Menu'),()=>menu()]]));
     return;
   }
+  if(tutorial){
+    /* はじめての取組のあと：ごほうびとして畑で抜けることを案内する */
+    tutorial=false;setTimeout(()=>{if(state==='end')msg(win?L('初勝利！ごほうびに畑で新しい大根を抜こう','First win! Your reward: pull a new daikon from the field'):L('おしい！畑で新しい大根を抜いて再挑戦しよう','So close! Pull a new daikon from the field and try again'))},1600);
+    buttons([[L('🌱 ごほうび：畑で抜く','🌱 Reward: pull a new daikon'),()=>tryPull(d=>field(false,d)),'main'],[L('もう一回','Fight again'),()=>{rival=roll(null,true);battle()}],mv,[L('準備画面へ','Menu'),()=>menu()]]);return;
+  }
   if(mode==='team'){const done=team.score[0]>=3||team.score[1]>=3;buttons(done?[[L('団体戦の結果へ','Team results'),teamResult,'main'],mv,sh]:[[EN?`Next: ${POS[team.i+1]}`:`次は${POS[team.i+1]}戦`,()=>{team.i++;nextBout()},'main'],mv,sh,[L('やめる','Quit'),()=>menu()]]);return}
   buttons(mode==='streak'
     ?(win?[[L('次の相手へ','Next opponent'),()=>{rival=roll(null,true);battle()},'main'],mv,sh,[L('準備画面へ','Menu'),()=>menu()]]:[[L('最初から挑戦','Start over'),()=>{rival=roll(null,true);battle()},'main'],mv,sh,[L('準備画面へ','Menu'),()=>menu()]])
@@ -826,12 +853,40 @@ let crowdHype=0, simQuiet=false, SLAP=1.1, SHRINK=30, BOUNCE=1.25, DRAIN=.18, PU
 /* 体力：重いほど減りが速い。減ると押す力・踏ん張りが落ちる */
 const TIRE=f=>Math.pow(f.m/1.4,TEXP)*DRAIN*({SR:.9,SSR:.8}[vOf(f.d).t]||1), REGEN=.06;
 /* 個性：のっぽは上からのしかかる、ひねくれはひねりが効く */
-const BONUS=f=>(1+Math.abs(f.d.bend)*.8+Math.max(0,f.d.len-2.2)*.35)/1.15*(f.d.gold?1.2:f.d.arms?1.2:f.d.rainbow?1.12:1)*(f.d.atk||1)*({SR:1.08,SSR:1.15}[vOf(f.d).t]||1);
+const BONUS=f=>(clock-(f.boostT??-9)<PUSH_BOOST_T?PUSH_BOOST:1)*(1+Math.abs(f.d.bend)*.8+Math.max(0,f.d.len-2.2)*.35)/1.15*(f.d.gold?1.2:f.d.arms?1.2:f.d.rainbow?1.12:1)*(f.d.atk||1)*({SR:1.08,SSR:1.15}[vOf(f.d).t]||1);
 /* 踏ん張り：短い間だけ倒れにくく・押されにくくなる */
 const STB=f=>f.stab*(f.brace>0?2:1)*(.35+.65*f.st);
 function brace(f){
   if(f.braceCd>0||state!=='fight'||clock<0)return;
   f.brace=.7;f.braceCd=2.6;f.st=Math.max(0,f.st-.05*TIRE(f));if(f===me){sfx('brace');say('ふんばり！')}
+}
+/* 押し（CrazyGames 版だけ）：取組中にタップすると前へ押す。続けては押せない（PUSH_CD 秒）、体力も使う。
+   相手がぐらついている・当たった直後・土俵際・ばてている「チャンス」に押すと強い（いい押し）。オート任せより上手な人が勝ちやすい */
+const PUSHBTN=!!PORTAL;/* 値は自動対戦（各1000試合）で決めた：オート任せ・連打・でたらめに押す人はほぼ互角、チャンスに押す人は勝率が15〜20ポイント上がる */
+let PUSH_CD=1.3, PUSH_BOOST=1.15, PUSH_BOOST_T=.6, PUSH_LUCK=.1, PUSH_COST=.08, PUSH_GOOD=2.2, PUSH_BAD=.6, PUSH_REACH=.7, PUSH_TILT=.15, CH_TILT=.3, CH_ST=.15, CH_EDGE=.8;
+function pushChance(){if(!me||!foe)return false;const ed=STAGES[stage].edge(foe.x,foe.z);return Math.hypot(foe.tx,foe.tz)>CH_TILT||foe.st<CH_ST||ed>CH_EDGE}
+function playerPush(){
+  if(state!=='fight'||tachi||revealing||!me||me.pushCd>0||clock<.2)return false;
+  const dx=foe.x-me.x,dz=foe.z-me.z,d=Math.hypot(dx,dz)||1,nx=dx/d,nz=dz/d,good=pushChance();
+  me.pushCd=PUSH_CD;me.st=Math.max(0,me.st-PUSH_COST*TIRE(me));pushes++;
+  if(d>me.rad+foe.rad+PUSH_REACH){
+    /* 届かない：空振りして前へつんのめる */
+    me.vx+=nx*2;me.vz+=nz*2;me.lunge=1;me.lungeT=.25;if(!simQuiet)say('押し！');return true;
+  }
+  /* 突き押し：相手を後ろへ突き放し、ぐらつかせる。チャンスなら強い */
+  const pw=(good?PUSH_GOOD:PUSH_BAD)*(.4+.6*me.st)*Math.pow(me.m,.5)*BONUS(me);
+  foe.vx+=nx*pw/Math.sqrt(foe.m);foe.vz+=nz*pw/Math.sqrt(foe.m);foe.wx+=nx*pw*PUSH_TILT/STB(foe);foe.wz+=nz*pw*PUSH_TILT/STB(foe);
+  foe.hitT=clock;foe.hitV=pw;foe.st=Math.max(0,foe.st-.01*pw);me.cd=Math.max(me.cd,.3);
+  if(good){goodPushes++;me.boostT=clock}
+  if(!simQuiet){const hx=foe.x-nx*foe.rad*.8,hz=foe.z-nz*foe.rad*.8,hy=foe.d.len*.55;spark(hx,hy,hz,good?14:5);ono(good?L('いい押し！','GREAT PUSH!'):tx('ドスッ'),hx,hy+.4,hz,good?'red':'small');sfx(good?'hit':'slap',good?4:1);setMood(foe.o,'hit');foe.mood=.3;if(good){shake=.2;crowdHype=Math.min(1,crowdHype+.3)}}
+  return true;
+}
+let pushes=0, goodPushes=0, tutorial=false;
+/* CrazyGames 版のはじめて：畑を飛ばして、すぐ取組に入る（最初の1本は戦える大根を持たせ、相手は少し弱め）。畑で抜くのは最初の取組のあとのごほうび */
+function firstBout(){
+  const d=roll(null,true);addBox(d);addDex(d);setActive(d.uid);mine=activeD();
+  let r;for(let k=0;k<60;k++){r=roll(null,true);if(vOf(r).t==='N'&&r.kg<=mine.kg*1.1)break}
+  mode='vs';wins=0;level=1;tutorial=true;rival=r;battle();
 }
 /* 必殺技：わざゲージがたまると自動で出す */
 const SPECIALS=[['butikamashi','ぶちかまし'],['harite','張り手百連発'],['oroshi','大根おろし']];
@@ -906,6 +961,7 @@ function revealRival(){
 }
 function doTachi(dx,dz,power){
   if(!tachi)return;tachi=false;clock=0;dash(me,dx,dz,power);say('のこった！');sfx('taiko');
+  if(PUSHBTN&&!simQuiet&&store.get('nb',0)<3)setTimeout(()=>{if(state==='fight'){msg(L('相手がぐらついたら「押す！」（光ったとき）','Tap PUSH when it glows (they wobble)!'));msgT=4}},900);
   const lv=cpuLevel();
   if(Math.random()<[.12,.22,.32][lv])foe.henkaT=.08;
   else{const miss=[1.2,.5,.15][lv];dash(foe,me.x-foe.x+R(-miss,miss),me.z-foe.z+R(-miss,miss),R(.5,1)*(lv?1:.8))}
@@ -944,7 +1000,7 @@ function aiBrace(f,o,lv,edge,dt){
   if(d<2.6&&closing>2&&Math.random()<[.15,.4,.75][lv]*dt*12)brace(f);
 }
 function step(f,dt,edge){
-  f.cd-=dt;f.hop=Math.max(0,f.hop-dt);f.brace-=dt;f.braceCd-=dt;
+  f.cd-=dt;f.pushCd-=dt;f.hop=Math.max(0,f.hop-dt);f.brace-=dt;f.braceCd-=dt;
   if(!simQuiet&&Math.hypot(f.vx,f.vz)>3.2&&Math.random()<dt*25)puff(f.x,f.z);
   /* 強く突っ込んで空振りすると、つんのめってバランスを崩す */
   if(f.lungeT>0&&(f.lungeT-=dt)<=0&&f.lunge>.5){
@@ -1003,7 +1059,7 @@ function physics(dt){
     if(rel>0){
       /* クリティカル：勢いよくぶつかった瞬間、たまに会心の一撃になる。黄金・虹色は出やすい */
       let crit=null;
-      if(fresh&&rel>2.5){const luck=f=>f.d.gold||f.d.rainbow?.22:f.d.luck||.05;const pm=Math.max(0,me.vx*nx+me.vz*nz),pf=Math.max(0,-(foe.vx*nx+foe.vz*nz)),atk=pm>=pf?me:foe;if(Math.random()<luck(atk))crit=atk}
+      if(fresh&&rel>2.5){const luck=f=>(f.d.gold||f.d.rainbow?.22:f.d.luck||.05)+(clock-(f.boostT??-9)<PUSH_BOOST_T?PUSH_LUCK:0);const pm=Math.max(0,me.vx*nx+me.vz*nz),pf=Math.max(0,-(foe.vx*nx+foe.vz*nz)),atk=pm>=pf?me:foe;if(Math.random()<luck(atk))crit=atk}
       const j=BOUNCE*rel/(1/me.m+1/foe.m)*(crit?1.7:1);
       const atk=[me,foe].map(f=>Math.max(0,(f.vx*nx+f.vz*nz)*(f===me?1:-1)));
       me.vx-=j*nx/me.m;me.vz-=j*nz/me.m;foe.vx+=j*nx/foe.m;foe.vz+=j*nz/foe.m;
@@ -1146,9 +1202,9 @@ function battleCam(dt,fit){
 }
 $('#camBtn').onclick=()=>{camMode=(camMode+1)%3;drag=null;$('#camBtn').textContent=L('カメラ：','Cam: ')+CAMS[camMode]};
 if(EN)$('#camBtn').textContent='Cam: '+CAMS[camMode];
-$('#langBtn').textContent=EN?'日本語':'English';
+$('#langBtn').textContent=EN?(PORTAL?'🌐 JA':'日本語'):'English';
 $('#langBtn').onclick=()=>{try{localStorage.setItem('yasai.lang',JSON.stringify(EN?'ja':'en'))}catch(e){};const u=new URL(location.href);u.searchParams.delete('lang');location.replace(u)};
-cv.onpointerdown=e=>{if(state==='fight'&&tachi&&!revealing){drag={x:e.clientX,y:e.clientY,dx:0,dy:0,t:performance.now()};cv.setPointerCapture(e.pointerId)}};
+cv.onpointerdown=e=>{if(PUSHBTN&&state==='fight'&&!tachi){playerPush();return}if(state==='fight'&&tachi&&!revealing){drag={x:e.clientX,y:e.clientY,dx:0,dy:0,t:performance.now()};cv.setPointerCapture(e.pointerId)}};
 cv.onpointermove=e=>{if(drag){drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y}};
 cv.onpointercancel=()=>drag=null;
 cv.onpointerup=()=>{
@@ -1157,6 +1213,8 @@ cv.onpointerup=()=>{
   if(l>20&&tachi)doTachi(-w.x,-w.z,clamp(l/140,.15,1));
   drag=null;
 };
+/* キーボード（CrazyGames 版）：スペースで立ち合い・押す */
+addEventListener('keydown',e=>{if(!PUSHBTN||state!=='fight'||revealing||e.repeat||e.target.tagName==='BUTTON')return;if(e.code==='Space'||e.key==='Enter'){e.preventDefault();if(tachi)autoTachi();else playerPush()}});
 /* ---- 効果音（WebAudioで合成、素材ファイルなし） ---- */
 let AC=null;
 addEventListener('pointerdown',()=>{if(!AC&&soundOn){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume()},true);
@@ -1359,7 +1417,8 @@ function tick(now){
     if(state==='fight'){
       if(tachi)msg(intro+L('　はっけよい… 引っぱって狙え！（離すと立ち合い）','  Hakkeyoi… Drag to aim! (release to charge)'));else if(msgT>0&&(msgT-=dt)<=0)msg('');
       for(const[f,i]of[[me,1],[foe,2]]){const e=$('#hp'+i);e.style.width=f.st*100+'%';e.classList.toggle('low',f.st<.25);const g=$('#sp'+i);g.style.width=f.sp*100+'%';g.classList.toggle('full',f.sp>=1)}
-      $('#meter i').style.width=(me.brace>0?100:clamp(1-me.braceCd/2.6,0,1)*100)+'%';$('#meter i').style.background=me.braceCd<=0?'#3f8f3a':'#e8742c';
+      if(PUSHBTN){const pb=$('#btns .push');if(pb){const rd=!tachi&&me.pushCd<=0;pb.classList.toggle('ready',rd);pb.classList.toggle('go',rd&&pushChance())}}
+      else{$('#meter i').style.width=(me.brace>0?100:clamp(1-me.braceCd/2.6,0,1)*100)+'%';$('#meter i').style.background=me.braceCd<=0?'#3f8f3a':'#e8742c'}
       if(clock>SHRINK)msg(L('土俵が縮むぞ！','The ring is shrinking!'));
       const l=drag?Math.hypot(drag.dx,drag.dy):0;arrow.visible=l>20;
       if(l>20){arrow.position.set(me.x,.35,me.z);const w=toWorld(drag.dx,drag.dy);arrow.setDirection(w.multiplyScalar(-1).normalize());arrow.setLength(1.2+clamp(l/140,0,1)*2.8);arrow.setPower(clamp(l/140,0,1))}
@@ -1379,6 +1438,9 @@ function tick(now){
    if(on){const v=new THREE.Vector3(me.o.position.x,me.o.position.y+me.d.len+1.3,me.o.position.z).project(cam);const sx=(v.x*.5+.5)*innerWidth,sy=(-v.y*.5+.5)*innerHeight;y.style.left=sx+'px';y.style.top=sy+'px';
    /* 頭の上が画面の外（カメラの近く・上のボタンの裏）なら出さない */
    if(v.z>1||sy<84||sx<30||sx>innerWidth-30||sy>innerHeight-180)y.hidden=true}}
+  /* CrazyGames 版のはじめの数番：立ち合いの引っぱり方を指で見せる */
+  {const fg=$('#finger'),on=PUSHBTN&&state==='fight'&&tachi&&!revealing&&!drag&&me&&store.get('nb',0)<3;fg.hidden=!on;
+   if(on){const v=new THREE.Vector3(me.o.position.x,me.o.position.y+me.d.len*.5,me.o.position.z).project(cam);fg.style.left=(v.x*.5+.5)*innerWidth+'px';fg.style.top=(-v.y*.5+.5)*innerHeight+'px'}}
   /* 土の穴より下は見せない */
   ren.render(scene,cam);requestAnimationFrame(tick);
 }
@@ -1389,12 +1451,14 @@ const bed=mesh(new THREE.CylinderGeometry(30,30,3.2,48),mat(0x9cc46a));bed.posit
 showStage(false);soil.visible=false;state='loading';requestAnimationFrame(tick);
 /* 広告は起動時に先読みしておく（押してから読むと間に合わない） */
 loadAds();
-initPortal().then(()=>{cgGame('loadingStop');return connect()}).then(async ok=>{
+/* SDK：読み込みの始まり（init の直後）と終わり（最初の画面ができたとき）を対で送る */
+initPortal().then(()=>connect()).then(async ok=>{
   mine=activeD();if(mine)return menu();
+  if(PORTAL)return firstBout();
   /* はじめての1本（サーバーでは無料・必ず戦える大根） */
   if(ok){try{lastPull=await api('POST','/api/pull',{});applyPull(lastPull);return field(false,lastPull.daikon)}catch(e){}}
   lastPull=null;field(true);
-});window.__ok=true;if(store.get('lowq',false))setLowQ(true);
+}).finally(()=>cgGame('loadingStop'));window.__ok=true;if(store.get('lowq',false))setLowQ(true);
 /* 動作確認用：ローカルファイルで開いたときだけ内部の変数に触れられるようにする */
 if(location.protocol==='file:'||location.hostname==='127.0.0.1')window.G=new Proxy({},{has:(_,k)=>{try{eval(k);return true}catch(e){return false}},get:(_,k)=>k===Symbol.unscopables?undefined:eval(k),set:(_,k,v)=>{eval(k+'=v');return true}});
 </script>
