@@ -73,6 +73,17 @@
 - Cloudflare Web Analytics（Cookie なし）。spia-net.com のゾーンの自動計測がゲームのページにも入る。管理画面でホスト名 `dosukoi.spia-net.com` で絞り込む。
 - エラーなどの記録は Workers のログ（`observability`）。
 
+## ぺったん！（餅つき・2026-12-27 追加）
+- 別のゲーム。`public/pettan/index.html`（three.js、1ファイル。three は `/vendor/three/` を共用）、`public/pettan/og.jpg`（シェア用 1200×630）、`public/pettan/icon.png`。
+- 公開先：https://pettan.spia-net.com （同じ Worker の独自ドメイン。`wrangler.toml` の routes）。どのホストでも `/pettan/` で同じものが出る（例：dosukoi.spia-net.com/pettan/）。
+- 中身：餅になって杵から逃げる側／杵で餅をつかまえる側を選ぶ30秒の対戦（CPU 8人）。保存は端末だけ（localStorage の `pettan.*`）。ログイン・広告なし。
+- シェア文と結果画像に、開いているサイトのURLを入れる（spia-net.com・workers.dev・127.0.0.1 のときだけ）。
+- 遊ばれ方の数：`POST /api/pettan`（`{e}`）。日本時間の日ごと・種類ごとの回数だけを D1 の `pettan_stats` に数える（端末や人は記録しない）。種類：open（開いた）/new（初めて）/ret（別の日にまた来た）/same（同じ日にまた開いた）/play（その回で1回以上遊んだ）/mochi・kine・daily（選んだ遊び方）/round（1回戦が終わった）/share（Xシェア・文をコピー）/image（画像にした）。
+  - 見方：`npx wrangler d1 execute yasai-sumo --remote --command "SELECT * FROM pettan_stats ORDER BY day DESC, ev"`
+  - 続けて遊ぶ人の目安：ret ÷ new、round ÷ play（1回の訪問で何回戦遊んだか）
+- テーブル追加：`server/migrations/0002_pettan_stats.sql`
+- 元の試作の作業ファイルは、チャンネルの共有フォルダ（pettan/src）にある。こちらを直接直してよい。
+
 ## ゲームの決まりごと
 - ボタンは `touch-action:manipulation`（上からでもスクロールできる）。「長押しで抜く」だけ `none`（`button.hold`）。
 - 準備画面（`#menu`）を開いている間は、右上の帯（`#top`：音・言語）を手前に出し、準備画面はその下（top:54px）から始める（CSS の `body:has(#menu:not([hidden]))`）。
