@@ -193,7 +193,15 @@ const routes = {
     return json({token});
   },
 };
-const OPEN = new Set(['POST /api/register', 'POST /api/transfer/redeem']);
+/* ぺったん！の遊ばれ方の数（日本時間の日ごと・種類ごとの回数だけ。端末や人は記録しない） */
+const PETTAN_EV = new Set(['open', 'new', 'ret', 'same', 'play', 'mochi', 'kine', 'daily', 'round', 'share', 'image']);
+routes['POST /api/pettan'] = async (req, db, u, body) => {
+  if (!PETTAN_EV.has(body.e)) return fail(400, 'bad_event');
+  await db.prepare('INSERT INTO pettan_stats (day, ev, n) VALUES (?, ?, 1) ON CONFLICT(day, ev) DO UPDATE SET n = n + 1').bind(jstDay(), body.e).run();
+  return json({ok: true});
+};
+
+const OPEN = new Set(['POST /api/register', 'POST /api/transfer/redeem', 'POST /api/pettan']);
 
 export default {
   async fetch(req, env) {
@@ -206,7 +214,11 @@ export default {
     }
     if (!url.pathname.startsWith('/api/')) {
       /* ゲーム本体（public/ を組み込んだもの）を返す */
-      const f = STATIC[url.pathname === '/' ? '/index.html' : url.pathname];
+      /* ぺったん！（餅つき）：pettan.spia-net.com の / と、どのホストでも /pettan/ で出す */
+      let path = url.pathname;
+      if (url.hostname.startsWith('pettan.') && (path === '/' || path === '/index.html')) path = '/pettan/index.html';
+      if (path === '/pettan' || path === '/pettan/') path = '/pettan/index.html';
+      const f = STATIC[path === '/' ? '/index.html' : path];
       if (!f) return new Response('not found', {status: 404});
       /* 画像は base64 で組み込んであるので戻す。HTML の %ORIGIN% は公開先のURLに置き換える（シェア用の画像URL） */
       const client = /^ca-pub-\d+$/.test(env.ADSENSE_CLIENT || '') ? env.ADSENSE_CLIENT : '';
