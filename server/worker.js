@@ -201,7 +201,15 @@ routes['POST /api/pettan'] = async (req, db, u, body) => {
   return json({ok: true});
 };
 
-const OPEN = new Set(['POST /api/register', 'POST /api/transfer/redeem', 'POST /api/pettan']);
+/* やさいドロップの遊ばれ方の数（ぺったん！と同じ形。端末や人は記録しない） */
+const DROP_EV = new Set(['open', 'new', 'ret', 'same', 'start_cpu', 'start_net', 'win', 'lose', 'draw', 'share']);
+routes['POST /api/vs/ev'] = async (req, db, u, body) => {
+  if (!DROP_EV.has(body.e)) return fail(400, 'bad_event');
+  await db.prepare('INSERT INTO yasaidrop_stats (day, ev, n) VALUES (?, ?, 1) ON CONFLICT(day, ev) DO UPDATE SET n = n + 1').bind(jstDay(), body.e).run();
+  return json({ok: true});
+};
+
+const OPEN = new Set(['POST /api/register', 'POST /api/transfer/redeem', 'POST /api/pettan', 'POST /api/vs/ev']);
 
 export default {
   async fetch(req, env) {
@@ -218,6 +226,9 @@ export default {
       let path = url.pathname;
       if (url.hostname.startsWith('pettan.') && (path === '/' || path === '/index.html')) path = '/pettan/index.html';
       if (path === '/pettan' || path === '/pettan/') path = '/pettan/index.html';
+      /* やさいドロップ：yasaidrop.spia-net.com の / と、どのホストでも /yasaidrop/ で出す */
+      if (url.hostname.startsWith('yasaidrop.') && (path === '/' || path === '/index.html')) path = '/yasaidrop/index.html';
+      if (path === '/yasaidrop' || path === '/yasaidrop/') path = '/yasaidrop/index.html';
       const f = STATIC[path === '/' ? '/index.html' : path];
       if (!f) return new Response('not found', {status: 404});
       /* 画像は base64 で組み込んであるので戻す。HTML の %ORIGIN% は公開先のURLに置き換える（シェア用の画像URL） */
@@ -229,6 +240,12 @@ export default {
       const body = f.b64 ? Uint8Array.from(atob(f.b64), c => c.charCodeAt(0)) : f.body.replaceAll('%ORIGIN%', url.origin).replaceAll('%ADSENSE_CLIENT%', client).replace('<!--ADS_HEAD-->', adsHead).replaceAll('%H5_REWARD%', h5).replaceAll('%ADSENSE_SLOT_MENU%', client ? slot : '');
       return new Response(body, {headers: {'content-type': f.type, 'cache-control': f.b64 ? 'public, max-age=86400' : 'public, max-age=60'}});
     }
+    /* やさいドロップのネット対戦（WebSocket）。?room=合言葉 で友だち対戦。組むのは Durable Object（VsHub） */
+    if (url.pathname === '/api/vs/ws') {
+      const room = (url.searchParams.get('room') || '').toLowerCase();
+      if (room && !/^[a-z0-9]{3,12}$/.test(room)) return new Response('bad room', {status: 400});
+      return env.VS_HUB.get(env.VS_HUB.idFromName(room ? 'room-' + room : 'lobby')).fetch(req);
+    }
     if (url.pathname === '/api/health') return json({ok: true});
     const key = `${req.method} ${url.pathname}`, h = routes[key];
     if (!h) return fail(404, 'not_found');
@@ -239,3 +256,46 @@ export default {
     try { return await h(req, env.DB, u, body, env) } catch (e) { console.error(e); return fail(500, 'server_error') }
   },
 };
+
+/* やさいドロップの対戦の組み合わせ（Durable Object）。2人ずつ組んで、盤面(s)・土だま(a)・終わり(over)だけを相手に中継する */
+const VS_ALLOWED = new Set(['s', 'a', 'over']);
+const VS_NAMES = ['トマト農家', 'なす農家', 'きゅうり農家', 'かぼちゃ農家', 'ピーマン農家', 'たまねぎ農家', 'キャベツ農家', 'だいこん農家'];
+export class VsHub {
+  constructor(ctx, env) { this.ctx = ctx; this.env = env; }
+  async fetch(req) {
+    if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', {status: 426});
+    const {0: client, 1: server} = new WebSocketPair();
+    const id = crypto.randomUUID().slice(0, 8);
+    const name = VS_NAMES[Math.floor(Math.random() * VS_NAMES.length)] + (Math.floor(Math.random() * 900) + 100);
+    this.ctx.acceptWebSocket(server, [id]);
+    /* 待っている人がいれば組む */
+    const waiting = this.ctx.getWebSockets().filter(w => {
+      if (w === server) return false;
+      const a = w.deserializeAttachment();
+      return a && !a.peer && a.id !== id;
+    });
+    if (waiting.length) {
+      const w = waiting[0], a = w.deserializeAttachment(), seed = (Math.random() * 2 ** 31) | 0;
+      a.peer = id; w.serializeAttachment(a);
+      server.serializeAttachment({id, name, peer: a.id});
+      try { w.send(JSON.stringify({t: 'match', seed, you: 0, opp: name})) } catch {}
+      server.send(JSON.stringify({t: 'match', seed, you: 1, opp: a.name}));
+    } else server.serializeAttachment({id, name, peer: null});
+    return new Response(null, {status: 101, webSocket: client});
+  }
+  webSocketMessage(ws, msg) {
+    if (typeof msg !== 'string' || msg.length > 4000) return;
+    const a = ws.deserializeAttachment();
+    if (!a || !a.peer) return;
+    let m; try { m = JSON.parse(msg) } catch { return }
+    if (!m || !VS_ALLOWED.has(m.t)) return;
+    for (const p of this.ctx.getWebSockets(a.peer)) { try { p.send(msg) } catch {} }
+  }
+  webSocketClose(ws) { this.bye(ws) }
+  webSocketError(ws) { this.bye(ws) }
+  bye(ws) {
+    const a = ws.deserializeAttachment();
+    if (a && a.peer) for (const p of this.ctx.getWebSockets(a.peer)) { try { p.send('{"t":"bye"}') } catch {} }
+    try { ws.close(1000, 'bye') } catch {}
+  }
+}
