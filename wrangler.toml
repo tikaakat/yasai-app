@@ -3,8 +3,8 @@ name = "yasai-sumo"
 main = "server/worker.js"
 compatibility_date = "2024-11-01"
 
-# 公開先：dosukoi.spia-net.com（workers.dev でも見られる）。ぺったん！は pettan.spia-net.com（dosukoi.spia-net.com/pettan/ でも見られる）
-routes = [{ pattern = "dosukoi.spia-net.com", custom_domain = true }, { pattern = "pettan.spia-net.com", custom_domain = true }]
+# 公開先：dosukoi.spia-net.com（workers.dev でも見られる）。ぺったん！は pettan.spia-net.com（dosukoi.spia-net.com/pettan/ でも見られる）。やさいドロップは yasaidrop.spia-net.com（/yasaidrop/ でも）
+routes = [{ pattern = "dosukoi.spia-net.com", custom_domain = true }, { pattern = "pettan.spia-net.com", custom_domain = true }, { pattern = "yasaidrop.spia-net.com", custom_domain = true }]
 
 # エラーや動作の記録を Cloudflare の管理画面（Workers → yasai-sumo → ログ）で見られるようにする
 [observability]
@@ -20,6 +20,15 @@ simple = { limit = 5, period = 60 }
 [build]
 command = "node server/build-static.mjs"
 watch_dir = "public"
+
+# やさいドロップのネット対戦（2人ずつ組む Durable Object）
+[[durable_objects.bindings]]
+name = "VS_HUB"
+class_name = "VsHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["VsHub"]
 
 # データベース（Cloudflare D1・アジア太平洋）
 [[d1_databases]]

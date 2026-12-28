@@ -26,8 +26,10 @@ writeFileSync(out + 'index.html', html);
 /* 規約・プライバシーポリシーは日本語だけで、dosukoi.spia-net.com（自前のサーバーと AdSense）向けの内容なので入れない。
    この版は SDK 以外で個人データを集めない。ゲームの中からもリンクしていない */
 for (const f of ['privacy.html', 'terms.html']) rmSync(out + f, {force: true});
-/* ぺったん！（別のゲーム、public/pettan/）は CrazyGames 版に入れない */
+/* ぺったん！・やさいドロップ（別のゲーム）は CrazyGames 版に入れない */
 rmSync(out + 'pettan', {recursive: true, force: true});
+rmSync(out + 'yasaidrop', {recursive: true, force: true});
+rmSync(out + 'vendor/matter', {recursive: true, force: true});
 if (/(terms|privacy)\.html/.test(html.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').match(/if\(PORTAL\)\{[\s\S]*?\}else /)?.[0] || '')) throw new Error('CrazyGames 版の準備画面に規約・プライバシーへのリンクが残っています');
 execFileSync('zip', ['-qr', '../yasai-sumo-crazygames.zip', '.'], {cwd: out});
 console.log('作りました：dist/crazygames/ と dist/yasai-sumo-crazygames.zip');

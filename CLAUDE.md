@@ -23,6 +23,7 @@
 | `wrangler.toml` | Cloudflare の設定（独自ドメイン・D1・広告ID・連打制限・ログ） |
 | `docs/DEPLOY.md` | 公開手順 |
 | `server/build-portal.mjs` | ゲームサイト（CrazyGames）向けの版を `dist/` に作る（`npm run build:portal`） |
+| `public/pettan/` `public/yasaidrop/` | 別のゲーム（ぺったん！・やさいドロップ。下の節） |
 | `docs/PROMOTION.md` | 広く知ってもらうための手順（ゲームサイト・SNS・広告の別の道） |
 
 - 公開：`npm run deploy`（`wrangler deploy`）。GitHub への push では公開されない。
@@ -83,6 +84,15 @@
   - 続けて遊ぶ人の目安：ret ÷ new、round ÷ play（1回の訪問で何回戦遊んだか）
 - テーブル追加：`server/migrations/0002_pettan_stats.sql`
 - 元の試作の作業ファイルは、チャンネルの共有フォルダ（pettan/src）にある。こちらを直接直してよい。
+
+## やさいドロップ（対戦パズル・2026-12-28 追加）
+- 別のゲーム。落として同じ野菜をくっつけ、大きく育てて相手に土だまを送る2分の対戦。`public/yasaidrop/index.html`（1ファイル）、`og.png`（1200×630）、`icon.png`。物理は matter.js 0.19.0（`public/vendor/matter/`、自前配信）。
+- 公開先：https://yasaidrop.spia-net.com （同じ Worker の独自ドメイン）。どのホストでも `/yasaidrop/` で同じものが出る。
+- ネット対戦：WebSocket で `/api/vs/ws`（ランダム）・`/api/vs/ws?room=合言葉`（友だち、英小文字と数字3〜12字）。組むのは Durable Object `VsHub`（`server/worker.js` の最後、`wrangler.toml` の `VS_HUB`）。サーバーは2人を組んで盤面(s)・土だま(a)・終わり(over)を相手に中継するだけ（勝敗は端末の申告）。つながらなければ自動で CPU 戦。
+- 保存は端末だけ（localStorage の `yasaidrop1`・`yasaidrop.day`）。ログイン・広告なし。
+- 遊ばれ方の数：`POST /api/vs/ev`（`{e}`）を D1 の `yasaidrop_stats` に日ごと・種類ごとに数える（*.spia-net.com のときだけ送る）。種類：open/new/ret/same/start_cpu/start_net（合言葉も含む）/win/lose/draw/share。テーブル追加：`server/migrations/0003_yasaidrop_stats.sql`
+  - 見方：`npx wrangler d1 execute yasai-sumo --remote --command "SELECT * FROM yasaidrop_stats ORDER BY day DESC, ev"`
+- 元のファイルは claude.ai のアーティファクト「やさいドロップ」（slug 43d93247-a118-4ecf-b7bc-a9db092b196a）。こちらに取り込むとき、matter.js の読み先・og:image・アイコン・計測（open など）を足した。
 
 ## ゲームの決まりごと
 - ボタンは `touch-action:manipulation`（上からでもスクロールできる）。「長押しで抜く」だけ `none`（`button.hold`）。
