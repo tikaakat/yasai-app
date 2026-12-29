@@ -103,10 +103,11 @@
 - 遊ばれ方の数：`POST /api/hole/ev` を D1 の `yasaihole_stats` に日ごと・種類ごとに数える（*.spia-net.com のときだけ送る）。種類：open/new/ret/same/start_rand/start_friend/start_cpu/end_net/end_cpu/place1〜6/share/image。テーブル追加：`server/migrations/0004_yasaihole_stats.sql`
 - 元のファイルは claude.ai のアーティファクト「やさいホール」（slug 77313851-d52c-4dcc-b6a1-09b51f6717b2）。取り込むとき、three の読み先（jsdelivr → /vendor）・og:image とアイコンの場所・計測（new/ret/same）を変えた。
 
-## ぺったん！・やさいドロップ・やさいホールの広告（2026-12-29 作業ブランチ。本番は未公開）
+## ぺったん！・やさいドロップ・やさいホールの広告（2026-12-29 公開）
 - AdSense のディスプレイ広告（固定 300×250）を、タイトル画面と結果画面の下に1枠ずつ。遊んでいる最中の画面には出さない。ボタンの下に置き、隠さない。**ごほうびとは結びつけない**。
 - 広告ユニットID は `wrangler.toml` の `ADSENSE_SLOT_PETTAN`・`ADSENSE_SLOT_YASAIDROP`・`ADSENSE_SLOT_YASAIHOLE`（ゲームごと）。空ならそのゲームに広告のコードを一切入れない。
 - 仕組み：各ゲームの `<head>` の `<!--ADS_DISPLAY-->` を、サーバーが広告ID・ユニットID の meta、adsbygoogle.js、`/ads-display.js` に置き換える。`public/ads-display.js` は、`.adbox` の枠が画面に見えたときに1回だけ広告を差し込む（隠れた枠には入れない。画面を出し直しても読み直さない）。`?adtest=1` で `data-adtest="on"`。
+- 2026-12-29：広告ユニット pettan-300x250（`5830932511`）・yasaidrop-300x250（`5064645752`）・yasaihole-300x250（`2730338487`）を設定して公開。yasaihole のユニットは AdSense のコードでは 350×250 になっていたが、スマホ縦（幅375）のカードに入らないので枠は 300×250 のまま。
 - プライバシーポリシー：3本共通の `public/games-privacy.html`（各ゲームの運営表記の横にリンク）。
 - ads.txt：どのホストでも Worker が `/ads.txt` を返す（dosukoi と同じ）。自動広告は AdSense の画面でオフにしてある前提（サイトごとの設定。サブドメインに効いているかは未確認）。
 - CrazyGames 版の zip には `ads-display.js`・`games-privacy.html` を入れない。
