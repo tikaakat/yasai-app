@@ -410,6 +410,8 @@ const HoleSim = (() => {
 const $ = id => document.getElementById(id);
 const H = HoleSim, TYPES = H.TYPES;
 const SITE = /(^|\.)spia-net\.com$/.test(location.hostname);
+// シェアに入れるURL（/yasaihole/ で開いたときはそのパスも入れる）
+const HOME = location.origin + (location.pathname.startsWith('/yasaihole') ? '/yasaihole/' : '/');
 const NETOK = /^https?:$/.test(location.protocol) && !/claude|anthropic|usercontent/.test(location.hostname);
 const TEST = new URLSearchParams(location.search).has('autotest');
 function ev(e) { if (!SITE) return; try { const b = JSON.stringify({ e }); (navigator.sendBeacon && navigator.sendBeacon('/api/hole/ev', new Blob([b], { type: 'application/json' }))) || fetch('/api/hole/ev', { method: 'POST', body: b, headers: { 'content-type': 'application/json' }, keepalive: true }); } catch (_) { } }
@@ -909,7 +911,7 @@ function showResult() {
   const best = store.get('yh_best', 0); if (R.mine.pts > best) store.set('yh_best', R.mine.pts);
   showScreen('res');
 }
-function shareText() { const R = RES; const big = R.mine.big; return `やさいホールで${R.n}人中${R.place}位！${big >= 0 ? TYPES[big].n + 'まで飲みこんだ🕳️' : ''} ${R.mine.pts.toLocaleString()}pt\n#やさいホール` + (SITE ? '\n' + location.origin + '/' : ''); }
+function shareText() { const R = RES; const big = R.mine.big; return `やさいホールで${R.n}人中${R.place}位！${big >= 0 ? TYPES[big].n + 'まで飲みこんだ🕳️' : ''} ${R.mine.pts.toLocaleString()}pt\n#やさいホール` + (SITE ? '\n' + HOME : ''); }
 function makeImage() {
   renderer.render(scene, camera);
   const W = 1080, Hh = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const x = cv.getContext('2d');
@@ -923,7 +925,7 @@ function makeImage() {
   x.fillStyle = '#fffbea'; x.font = '800 52px "M PLUS Rounded 1c",sans-serif'; x.fillText(`${R.mine.pts.toLocaleString()} pt ・ ${R.n}人中`, W / 2, 980);
   x.font = '800 46px "M PLUS Rounded 1c",sans-serif'; x.fillStyle = '#ffcf4a'; x.fillText(`「${titleFor(R.mine.big, R.place)}」`, W / 2, 1060);
   x.fillStyle = '#fffbea'; x.font = '800 40px "M PLUS Rounded 1c",sans-serif'; if (R.mine.big >= 0) x.fillText(`${TYPES[R.mine.big].n}まで飲みこんだ`, W / 2, 1130);
-  x.font = '800 30px "M PLUS Rounded 1c",sans-serif'; x.fillStyle = '#d9c3a0'; x.fillText(SITE ? location.host : '#やさいホール', W / 2, 1290);
+  x.font = '800 30px "M PLUS Rounded 1c",sans-serif'; x.fillStyle = '#d9c3a0'; x.fillText(SITE ? HOME.replace(/^https?:\/\//, '').replace(/\/$/, '') : '#やさいホール', W / 2, 1290);
   return cv.toDataURL('image/png');
 }
 
