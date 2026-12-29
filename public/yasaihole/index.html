@@ -415,10 +415,41 @@ const H = HoleSim, TYPES = H.TYPES;
 const SITE = /(^|\.)spia-net\.com$/.test(location.hostname);
 // シェアに入れるURL（/yasaihole/ で開いたときはそのパスも入れる）
 const HOME = location.origin + (location.pathname.startsWith('/yasaihole') ? '/yasaihole/' : '/');
-const NETOK = /^https?:$/.test(location.protocol) && !/claude|anthropic|usercontent/.test(location.hostname);
+/* 言語：?lang=en|ja → GameDistribution 版（window.GDP）は英語 → ブラウザの言語（日本語以外は英語） */
+const EN = (() => { const q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ja') return q === 'en'; if (window.GDP) return true; return !/^ja/i.test(navigator.language || 'ja'); })();
+const L = (ja, en) => EN ? en : ja;
+document.documentElement.lang = EN ? 'en' : 'ja';
+/* 英語の名前（物はサーバーと共通の TYPES の k、CPU の名前はサーバーが日本語で送ってくるので表示のときに置き換える） */
+const TN = { edamame: 'Edamame', tomato: 'Cherry tomato', carrot: 'Carrot', pepper: 'Green pepper', eggplant: 'Eggplant', onion: 'Onion', daikon: 'Daikon', cabbage: 'Cabbage', pumpkin: 'Pumpkin', watermelon: 'Watermelon', crate: 'Veggie crate', scarecrow: 'Scarecrow', barrow: 'Wheelbarrow', jumbo: 'Giant pumpkin', tractor: 'Tractor', truck: 'Pickup truck', greenhouse: 'Greenhouse', barn: 'Barn', tower: 'Water tower' };
+const tn = t => EN ? TN[TYPES[t].k] || TYPES[t].n : TYPES[t].n;
+const BN = { 'ねりまだいこん': 'Nerima Daikon', 'なすび丸': 'Captain Eggplant', 'かぼちゃ大王': 'Pumpkin King', 'ピーマン嫌い': 'Pepper Hater', '畑のおじさん': 'Farmer Joe', 'ミニトマ子': 'Little Tomato', 'キャベツ太郎': 'Cabbage Kid', 'たまねぎ部長': 'Boss Onion', 'えだまめ番長': 'Edamame Chief', 'にんじん坊': 'Carrot Boy', 'あなた': 'You' };
+const nm = n => EN && BN[n] || n;
+const YOU = L('あなた', 'You');
+/* GameDistribution 版：始める・もう1回のボタンで、遊ぶ前に広告（間隔は SDK 任せ）。ふだんはそのまま始める */
+const brk = f => window.GDP ? GDP.mid(f) : f();
+/* GameDistribution 版はネット対戦・ランキングを使わない（サーバーが別のサイトにあり、/api/hole/join と rank は他のサイトからは呼べないため） */
+const NETOK = !window.GDP && /^https?:$/.test(location.protocol) && !/claude|anthropic|usercontent/.test(location.hostname);
 const TEST = new URLSearchParams(location.search).has('autotest');
 function ev(e) { if (!SITE) return; try { const b = JSON.stringify({ e }); (navigator.sendBeacon && navigator.sendBeacon('/api/hole/ev', new Blob([b], { type: 'application/json' }))) || fetch('/api/hole/ev', { method: 'POST', body: b, headers: { 'content-type': 'application/json' }, keepalive: true }); } catch (_) { } }
-const PREFS = ['未選択', '北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県', '茨城県', '栃木県', '群馬県', '埼玉県', '千葉県', '東京都', '神奈川県', '新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県', '岐阜県', '静岡県', '愛知県', '三重県', '滋賀県', '京都府', '大阪府', '兵庫県', '奈良県', '和歌山県', '鳥取県', '島根県', '岡山県', '広島県', '山口県', '徳島県', '香川県', '愛媛県', '高知県', '福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'];
+if (EN) {
+  const T = (q, t, h) => { const e = document.querySelector(q); if (e) e[h ? 'innerHTML' : 'textContent'] = t; };
+  document.title = 'Veggie Hole – Swallow the Whole Farm!';
+  T('#dead>div', 'Swallowed…');
+  T('#title h1', '<small>Swallow the whole farm!</small>VEGGIE HOLE', 1);
+  T('#title .lead', 'Drag to move your hole. Swallow small things to grow.<br>Get big enough for tractors, barns, and other holes!', 1);
+  T('#bRand', 'Play online'); T('#bFriend', 'With friends'); T('#bCpu', 'Practice vs CPU');
+  T('#title .row .mini', 'Your prefecture (Japan)');
+  T('#rank', '<b>Weekly prefecture ranking</b><span class="mini"> (online & friend matches)</span><div id="rankBody" class="mini">Loading…</div>', 1);
+  T('#credit', 'by <a href="https://spia-net.com/" target="_blank" rel="noopener">spia-net</a> · <a href="/games-privacy.html" target="_blank" rel="noopener">Privacy (Japanese)</a>', 1);
+  T('#friend h2', 'Play with friends'); T('#friend .mini', 'Everyone who enters the same code plays together (up to 6; CPUs fill the rest).');
+  $('code').placeholder = 'Room code (3–12 letters/digits)'; T('#bJoin', 'Join'); T('#bFriendBack', 'Back');
+  T('#wait h2', 'Looking for opponents'); T('#bStartNow', 'Start with these players'); T('#bWaitBack', 'Cancel');
+  T('#resTitle', '1st!'); $('resImg').alt = 'Result image';
+  T('#bAgain', 'Again');
+  /* GameDistribution 版は CPU 戦だけなので、それを大きな「Play」にする */
+  if (window.GDP) { $('bCpu').textContent = 'PLAY'; $('bCpu').className = 'go'; } T('#bShare', 'Share'); T('#bImg', 'Make image'); T('#bHome', 'Title');
+}
+const PREFS = EN ? ['Not set', 'Hokkaido', 'Aomori', 'Iwate', 'Miyagi', 'Akita', 'Yamagata', 'Fukushima', 'Ibaraki', 'Tochigi', 'Gunma', 'Saitama', 'Chiba', 'Tokyo', 'Kanagawa', 'Niigata', 'Toyama', 'Ishikawa', 'Fukui', 'Yamanashi', 'Nagano', 'Gifu', 'Shizuoka', 'Aichi', 'Mie', 'Shiga', 'Kyoto', 'Osaka', 'Hyogo', 'Nara', 'Wakayama', 'Tottori', 'Shimane', 'Okayama', 'Hiroshima', 'Yamaguchi', 'Tokushima', 'Kagawa', 'Ehime', 'Kochi', 'Fukuoka', 'Saga', 'Nagasaki', 'Kumamoto', 'Oita', 'Miyazaki', 'Kagoshima', 'Okinawa'] : ['未選択', '北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県', '茨城県', '栃木県', '群馬県', '埼玉県', '千葉県', '東京都', '神奈川県', '新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県', '岐阜県', '静岡県', '愛知県', '三重県', '滋賀県', '京都府', '大阪府', '兵庫県', '奈良県', '和歌山県', '鳥取県', '島根県', '岡山県', '広島県', '山口県', '徳島県', '香川県', '愛媛県', '高知県', '福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'];
 const COLORS = ['#ffe14a', '#4aa8ff', '#ff5a5a', '#b86bff', '#3fd17a', '#ff8ad8'];
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { } } };
 
@@ -626,7 +657,7 @@ function setupGame(seed, players, me) {
   G.meshes.forEach(m => scene.remove(m)); G.labels.forEach(l => l.remove());
   G.disp = S.holes.map(h => ({ x: h.x, z: h.z, r: h.r, tx: h.x, tz: h.z, tr: h.r, alive: true, pts: 0 }));
   G.meshes = S.holes.map((h, i) => { const m = makeHoleMesh(COLORS[i % COLORS.length]); scene.add(m); return m; });
-  G.labels = S.holes.map((h, i) => { const d = document.createElement('div'); d.className = 'lbl'; d.style.color = COLORS[i % COLORS.length]; d.textContent = i === me ? 'あなた' : h.name; labelsBox.appendChild(d); return d; });
+  G.labels = S.holes.map((h, i) => { const d = document.createElement('div'); d.className = 'lbl'; d.style.color = COLORS[i % COLORS.length]; d.textContent = i === me ? YOU : nm(h.name); labelsBox.appendChild(d); return d; });
   const m = G.disp[me]; G.camX = m.x; G.camZ = m.z; G.camH = 14;
   input.x = input.z = 0;
 }
@@ -693,7 +724,7 @@ function updatePops(dt) {
 let toastT = 0;
 function toast(t, sec = 2) { $('toast').firstElementChild.textContent = t; $('toast').style.opacity = 1; toastT = sec; }
 let comboT = 0;
-function showCombo(n) { const c = $('combo'); c.textContent = n >= 30 ? `すいこみ ×${n}!!` : `れんぞく ×${n}!`; c.style.opacity = 1; c.style.transform = `scale(${1 + Math.min(.6, n * .02)})`; c.style.color = n >= 30 ? '#ffcf4a' : '#fff'; comboT = .8; }
+function showCombo(n) { const c = $('combo'); c.textContent = n >= 30 ? L(`すいこみ ×${n}!!`, `SWALLOW ×${n}!!`) : L(`れんぞく ×${n}!`, `COMBO ×${n}!`); c.style.opacity = 1; c.style.transform = `scale(${1 + Math.min(.6, n * .02)})`; c.style.color = n >= 30 ? '#ffcf4a' : '#fff'; comboT = .8; }
 let centerT = 0;
 function center(t, sec = 1) { $('center').textContent = t; centerT = sec; $('center').style.opacity = 1; }
 
@@ -702,13 +733,13 @@ function myEat(o) {
   if (now - G.lastEat < .75) G.combo++; else G.combo = 1; G.lastEat = now;
   const mult = G.fever ? 2 : 1; pop('+' + T.p * mult, o.x, o.z, T.p >= 20 ? '#ffcf4a' : '#fff', T.p >= 20 ? 26 : 15 + Math.min(8, G.combo * .3));
   if (G.combo >= 5) showCombo(G.combo);
-  if (o.t >= 10) { thud(o.t >= 14); G.shake = Math.min(1.2, .25 + T.r * .15); buzz(o.t >= 14 ? 60 : 25); if (o.t >= 13) toast(`${T.n}を飲みこんだ！ +${T.p}`, 1.6); }
+  if (o.t >= 10) { thud(o.t >= 14); G.shake = Math.min(1.2, .25 + T.r * .15); buzz(o.t >= 14 ? 60 : 25); if (o.t >= 13) toast(L(`${T.n}を飲みこんだ！ +${T.p}`, `Swallowed a ${tn(o.t)}! +${T.p}`), 1.6); }
   else blip(330 * Math.pow(1.04, Math.min(30, G.combo)) * (1.3 - T.r * .4), .08, 'sine', .12);
-  const z = store.get('yh_zukan', []); if (!z.includes(o.t)) { z.push(o.t); store.set('yh_zukan', z); G.zNew.push(o.t); if (o.t >= 8) toast(`はじめて ${T.n} を飲みこんだ！`, 1.8); }
+  const z = store.get('yh_zukan', []); if (!z.includes(o.t)) { z.push(o.t); store.set('yh_zukan', z); G.zNew.push(o.t); if (o.t >= 8) toast(L(`はじめて ${T.n} を飲みこんだ！`, `First ${tn(o.t)} swallowed!`), 1.8); }
 }
 function checkGrowth(r) {
   let e = 0; for (let t = 0; t < TYPES.length; t++) if (TYPES[t].r <= r * .92) e = t;
-  if (e > G.edible) { const prev = G.edible; G.edible = e; if (e >= 8 && G.running && prev > 0) { toast(`${TYPES[e].n}が飲める大きさになった！`, 2); blip(523, .12, 'triangle', .14, 1.5); setTimeout(() => blip(784, .16, 'triangle', .14, 1.4), 110); } }
+  if (e > G.edible) { const prev = G.edible; G.edible = e; if (e >= 8 && G.running && prev > 0) { toast(L(`${TYPES[e].n}が飲める大きさになった！`, `Big enough for a ${tn(e)}!`), 2); blip(523, .12, 'triangle', .14, 1.5); setTimeout(() => blip(784, .16, 'triangle', .14, 1.4), 110); } }
 }
 
 // ---------- ネット ----------
@@ -716,24 +747,24 @@ function wsUrl(q) { return (location.protocol === 'https:' ? 'wss://' : 'ws://')
 function netStart(kind, code) {
   G.lastKind = kind; G.lastCode = code;
   const pref = +$('pref').value || 0;
-  showScreen('wait'); $('waitBox').textContent = 'つないでいます…'; $('waitLink').textContent = ''; $('bStartNow').style.display = 'none';
+  showScreen('wait'); $('waitBox').textContent = L('つないでいます…', 'Connecting…'); $('waitLink').textContent = ''; $('bStartNow').style.display = 'none';
   const go = room => {
     let ws; try { ws = new WebSocket(wsUrl('room=' + encodeURIComponent(room) + '&pref=' + pref)); } catch (_) { return fail(); }
     G.ws = ws; let opened = false;
     ws.onopen = () => { opened = true; };
     ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } onNet(m, kind); };
-    ws.onclose = () => { if (G.ws !== ws) return; G.ws = null; if (!opened) fail(); else if ((G.running || cdT > 0) && !G.ended) { toast('通信が切れました', 2); setTimeout(() => finish(null), 1500); } else if (curScreen === 'wait') fail(); };
+    ws.onclose = () => { if (G.ws !== ws) return; G.ws = null; if (!opened) fail(); else if ((G.running || cdT > 0) && !G.ended) { toast(L('通信が切れました', 'Connection lost'), 2); setTimeout(() => finish(null), 1500); } else if (curScreen === 'wait') fail(); };
     ws.onerror = () => { };
   };
-  const fail = () => { if (curScreen !== 'wait') return; $('waitBox').textContent = 'ネットにつながらなかったので、CPUと対戦します'; setTimeout(() => { if (curScreen === 'wait') startCpu(); }, 1400); };
+  const fail = () => { if (curScreen !== 'wait') return; $('waitBox').textContent = L('ネットにつながらなかったので、CPUと対戦します', 'Could not connect. Playing against the CPU instead.'); setTimeout(() => { if (curScreen === 'wait') startCpu(); }, 1400); };
   if (!NETOK) { return fail(); }
-  if (kind === 'friend') { go('f-' + code); const link = location.origin + location.pathname + '?room=' + code; $('waitLink').textContent = '友だちに送る: ' + link; G.link = link; $('bStartNow').style.display = 'block'; }
+  if (kind === 'friend') { go('f-' + code); const link = location.origin + location.pathname + '?room=' + code; $('waitLink').textContent = L('友だちに送る: ', 'Send to friends: ') + link; G.link = link; $('bStartNow').style.display = 'block'; }
   else fetch('/api/hole/join', { method: 'POST' }).then(r => r.ok ? r.json() : Promise.reject()).then(j => go(j.room)).catch(fail);
 }
 function netLeave() { const w = G.ws; G.ws = null; if (w) try { w.close(); } catch (_) { } }
 function onNet(m, kind) {
-  if (m.t === 'lobby') { if (curScreen === 'wait') $('waitBox').textContent = `${m.humans}人 集まりました` + (m.left != null ? `（あと${Math.ceil(m.left)}秒ではじまります）` : '（「はじめる」で開始。足りない分はCPU）'); return; }
-  if (m.t === 'busy') { netLeave(); $('waitBox').textContent = 'この部屋はいま対戦中です。少し待つか、別の合言葉で入ってください'; return; }
+  if (m.t === 'lobby') { if (curScreen === 'wait') $('waitBox').textContent = L(`${m.humans}人 集まりました`, `${m.humans} player${m.humans > 1 ? 's' : ''} here`) + (m.left != null ? L(`（あと${Math.ceil(m.left)}秒ではじまります）`, ` (starting in ${Math.ceil(m.left)}s)`) : L('（「はじめる」で開始。足りない分はCPU）', ' (press Start; CPUs fill the empty spots)')); return; }
+  if (m.t === 'busy') { netLeave(); $('waitBox').textContent = L('この部屋はいま対戦中です。少し待つか、別の合言葉で入ってください', 'This room is in a match. Wait a bit or use another code.'); return; }
   if (m.t === 'start') {
     G.mode = 'net'; setupGame(m.seed, m.players, m.you); ev('start_' + kind);
     countdown(); return;
@@ -764,9 +795,9 @@ function onNet(m, kind) {
 function onKill(a, b, pts) {
   const S = G.S; const A = S.holes[a], B = S.holes[b]; const db = G.disp[b];
   for (let i = 0; i < 18; i++) pop('●', db.x + (Math.random() - .5) * db.r, db.z + (Math.random() - .5) * db.r, COLORS[b % 6], 14, .6);
-  if (a === G.me) { toast(`${B.name}を飲みこんだ！ +${pts}`, 2); thud(true); G.shake = 1; buzz([40, 40, 80]); }
-  else if (b === G.me) { G.deadBy = A.name; $('deadBy').innerHTML = `${esc(A.name)}に飲みこまれた<br><span style="font-size:.8em">ばらまいた野菜を取り返せ！<br>よみがえってから3秒は飲みこまれない</span>`; thud(true); buzz(200); }
-  else if (Math.hypot(db.x - G.disp[G.me].x, db.z - G.disp[G.me].z) < 25) toast(`${A.name}が${B.name}を飲みこんだ`, 1.4);
+  if (a === G.me) { toast(L(`${B.name}を飲みこんだ！ +${pts}`, `You swallowed ${nm(B.name)}! +${pts}`), 2); thud(true); G.shake = 1; buzz([40, 40, 80]); }
+  else if (b === G.me) { G.deadBy = A.name; $('deadBy').innerHTML = L(`${esc(A.name)}に飲みこまれた<br><span style="font-size:.8em">ばらまいた野菜を取り返せ！<br>よみがえってから3秒は飲みこまれない</span>`, `Swallowed by ${esc(nm(A.name))}<br><span style="font-size:.8em">Grab back your spilled veggies!<br>You're safe for 3s after respawning</span>`); thud(true); buzz(200); }
+  else if (Math.hypot(db.x - G.disp[G.me].x, db.z - G.disp[G.me].z) < 25) toast(L(`${A.name}が${B.name}を飲みこんだ`, `${nm(A.name)} swallowed ${nm(B.name)}`), 1.4);
   db.alive = false;
 }
 
@@ -795,7 +826,7 @@ function frame(now) {
   if (cdT > 0) {
     const before = Math.ceil(cdT); cdT -= dt; const after = Math.ceil(cdT);
     if (cdT > 0) { if (after !== before || $('center').textContent === '') { center(after > 3 ? 3 : after, 1); blip(440, .12, 'square', .08, 1); } }
-    else { center('スタート！', .8); blip(880, .25, 'square', .1, 1); G.running = true; if (!store.get('yh_played', 0)) toast('指でなぞって穴を動かそう', 3); store.set('yh_played', 1); }
+    else { center(L('スタート！', 'GO!'), .8); blip(880, .25, 'square', .1, 1); G.running = true; if (!store.get('yh_played', 0)) toast(L('指でなぞって穴を動かそう', 'Drag to move your hole'), 3); store.set('yh_played', 1); }
   }
   const me = G.disp[G.me], mh = S.holes[G.me];
   if (G.running && !G.ended) {
@@ -827,9 +858,9 @@ function frame(now) {
     }
     // やさい便
     const leftNow = G.mode === 'cpu' ? S.left : G.srvLeft;
-    if (!G.fever && leftNow <= H.FEVER) { G.fever = true; toast('🌾 収穫祭！ 残り15秒は点が2倍', 2.6); blip(784, .2, 'triangle', .14, 1.3); setTimeout(() => blip(1046, .25, 'triangle', .14, 1.2), 150); }
-    if (!G.lateWarn && S.time > H.LATE - 3) { G.lateWarn = true; toast('🚚 やさい便がまもなく到着！', 2.4); }
-    if (!G.lateDone && S.time >= H.LATE) { G.lateDone = true; toast('🚚 やさい便が来た！ 畑に野菜が届いたよ', 2.4); blip(660, .2, 'triangle', .14, 1.3); for (const o of S.objs) if (o.at && !o.gone) arriving.push({ o, t: -Math.random() * .6, h: 18 }); }
+    if (!G.fever && leftNow <= H.FEVER) { G.fever = true; toast(L('🌾 収穫祭！ 残り15秒は点が2倍', '🌾 Harvest festival! Double points for the last 15s'), 2.6); blip(784, .2, 'triangle', .14, 1.3); setTimeout(() => blip(1046, .25, 'triangle', .14, 1.2), 150); }
+    if (!G.lateWarn && S.time > H.LATE - 3) { G.lateWarn = true; toast(L('🚚 やさい便がまもなく到着！', '🚚 Veggie delivery incoming!'), 2.4); }
+    if (!G.lateDone && S.time >= H.LATE) { G.lateDone = true; toast(L('🚚 やさい便が来た！ 畑に野菜が届いたよ', '🚚 Veggie delivery! Fresh veggies on the field'), 2.4); blip(660, .2, 'triangle', .14, 1.3); for (const o of S.objs) if (o.at && !o.gone) arriving.push({ o, t: -Math.random() * .6, h: 18 }); }
     const left = G.mode === 'cpu' ? S.left : G.srvLeft;
     const sec = Math.ceil(left); if ($('timer').textContent != sec) { $('timer').textContent = sec; if (sec <= 10 && sec > 0) blip(sec <= 3 ? 880 : 620, .07, 'square', .07, 1); }
     $('timer').classList.toggle('low', left <= 10); $('timer').classList.toggle('fever', G.fever && left > 10);
@@ -837,7 +868,7 @@ function frame(now) {
   // 穴の大きさはなめらかに
   G.disp.forEach((d, i) => { d.r += (d.tr - d.r) * (1 - Math.exp(-dt * 6)); });
   checkGrowth(me.r);
-  if (G.running && me.alive && !G.boostHint && me.r > 1.6 && !store.get('yh_bhint3', 0)) { G.boostHint = true; store.set('yh_bhint3', 1); toast('2回トントンして押したままだとダッシュ！（体が少しけずれる）', 3.4); }
+  if (G.running && me.alive && !G.boostHint && me.r > 1.6 && !store.get('yh_bhint3', 0)) { G.boostHint = true; store.set('yh_bhint3', 1); toast(L('2回トントンして押したままだとダッシュ！（体が少しけずれる）', 'Double-tap and hold to dash! (you shrink a little)'), 3.4); }
   // やさい便の落下
   for (let i = arriving.length - 1; i >= 0; i--) { const a = arriving[i]; a.t += dt; const r = objRef[a.o.id]; if (!r) { arriving.splice(i, 1); continue; } if (a.o.gone) { arriving.splice(i, 1); continue; } if (a.t < 0) continue; const y = Math.max(0, (a.h || 18) - a.t * a.t * 30); setObjMatrix(inst[r[0]], r[1], a.o, 1, y); inst[r[0]].instanceMatrix.needsUpdate = true; if (y === 0) arriving.splice(i, 1); }
   updateFalling(dt);
@@ -867,7 +898,7 @@ function frame(now) {
 let boardT = 0;
 function drawBoard() {
   if (!G.S) return;
-  const list = G.S.holes.map((h, i) => ({ i, name: i === G.me ? 'あなた' : h.name, pts: G.disp[i].pts })).sort((a, b) => b.pts - a.pts);
+  const list = G.S.holes.map((h, i) => ({ i, name: i === G.me ? YOU : nm(h.name), pts: G.disp[i].pts })).sort((a, b) => b.pts - a.pts);
   const myRank = list.findIndex(x => x.i === G.me);
   const show = list.slice(0, 4); if (myRank >= 4) show.push(list[myRank]);
   $('board').innerHTML = show.map(x => `<div class="${x.i === G.me ? 'me' : ''}">${list.indexOf(x) + 1}. <i style="background:${COLORS[x.i % 6]}"></i>${esc(x.name)}<b>${Math.floor(x.pts)}</b></div>`).join('');
@@ -880,7 +911,7 @@ function idleCam(dt) { scene.fog.near = 70; scene.fog.far = 170; idleA += dt * .
 let RES = null;
 function finish(m) {
   if (G.ended) return; G.ended = true; G.running = false; input.id = null; input.x = input.z = 0; stick.style.display = 'none';
-  center('そこまで！', 1.4); blip(523, .3, 'square', .1, 1); setTimeout(() => blip(392, .5, 'square', .1, 1), 250);
+  center(L('そこまで！', 'TIME UP!'), 1.4); blip(523, .3, 'square', .1, 1); setTimeout(() => blip(392, .5, 'square', .1, 1), 250);
   const S = G.S;
   let rank;
   if (m && m.rank) rank = m.rank.map(r => ({ id: r[0], pts: r[1], big: r[2], kills: r[3], name: S.holes[r[0]].name, bot: S.holes[r[0]].bot }));
@@ -892,29 +923,29 @@ function finish(m) {
   setTimeout(showResult, 2200);
 }
 function titleFor(big, place) {
-  if (big >= 18) return '給水塔までごっくん'; if (big >= 17) return '納屋ごといった'; if (big >= 16) return 'ハウスまる飲み'; if (big >= 14) return '農機ハンター';
-  if (big >= 11) return '畑の荒らし屋'; if (big >= 8) return 'かぼちゃ級'; if (big >= 4) return 'なす級'; return 'えだまめ級';
+  if (big >= 18) return L('給水塔までごっくん', 'Tower Gulper'); if (big >= 17) return L('納屋ごといった', 'Barn Eater'); if (big >= 16) return L('ハウスまる飲み', 'Greenhouse Glutton'); if (big >= 14) return L('農機ハンター', 'Tractor Hunter');
+  if (big >= 11) return L('畑の荒らし屋', 'Field Wrecker'); if (big >= 8) return L('かぼちゃ級', 'Pumpkin Class'); if (big >= 4) return L('なす級', 'Eggplant Class'); return L('えだまめ級', 'Edamame Class');
 }
 function showResult() {
   const R = RES, S = G.S; if (!R) return;
   $('hud').style.display = 'none';
   G.labels.forEach(l => l.style.display = 'none');
-  $('resPlace').textContent = (R.mode === 'net' ? 'ネット対戦' : 'CPUと練習') + ` ${R.n}人中`;
-  $('resTitle').textContent = R.place === 1 ? '1位！ 畑の王' : `${R.place}位`;
+  $('resPlace').textContent = EN ? (R.mode === 'net' ? 'Online' : window.GDP ? 'vs CPU' : 'Practice vs CPU') + ` · ${R.n} players` : (R.mode === 'net' ? 'ネット対戦' : 'CPUと練習') + ` ${R.n}人中`;
+  $('resTitle').textContent = R.place === 1 ? L('1位！ 畑の王', '1st! Field King') : L(`${R.place}位`, `#${R.place}`);
   const big = R.mine.big;
-  $('resSub').innerHTML = `<span class="tag">${titleFor(big, R.place)}</span> ${R.mine.pts.toLocaleString()} pt` + (big >= 0 ? `<br>いちばん大きかった獲物：${TYPES[big].n}` : '') + (R.mine.kills ? `　穴を${R.mine.kills}回飲みこんだ` : '');
-  $('resList').innerHTML = R.rank.map((r, i) => `<div class="${r.id === G.me ? 'me' : ''}">${i + 1}. <i style="background:${COLORS[r.id % 6]}"></i>${esc(r.id === G.me ? 'あなた' : r.name)}${r.bot ? ' <span class="mini">CPU</span>' : ''}<b>${r.pts.toLocaleString()}</b></div>`).join('');
-  if (R.pref && R.pref.p) { $('resPref').textContent = `${PREFS[R.pref.p]}に +${R.mine.pts.toLocaleString()}pt（今週 ${R.pref.rank}位 / 合計 ${R.pref.pts.toLocaleString()}pt）`; }
-  else if (R.mode === 'net' && !(+$('pref').value)) $('resPref').textContent = '都道府県を選ぶと、点が都道府県対抗ランキングに入ります';
-  else if (R.mode === 'cpu') $('resPref').textContent = 'CPUと練習の点はランキングに入りません';
+  $('resSub').innerHTML = `<span class="tag">${titleFor(big, R.place)}</span> ${R.mine.pts.toLocaleString()} pt` + (big >= 0 ? L(`<br>いちばん大きかった獲物：${TYPES[big].n}`, `<br>Biggest catch: ${tn(big)}`) : '') + (R.mine.kills ? L(`　穴を${R.mine.kills}回飲みこんだ`, ` · Holes swallowed: ${R.mine.kills}`) : '');
+  $('resList').innerHTML = R.rank.map((r, i) => `<div class="${r.id === G.me ? 'me' : ''}">${i + 1}. <i style="background:${COLORS[r.id % 6]}"></i>${esc(r.id === G.me ? YOU : nm(r.name))}${r.bot ? ' <span class="mini">CPU</span>' : ''}<b>${r.pts.toLocaleString()}</b></div>`).join('');
+  if (R.pref && R.pref.p) { $('resPref').textContent = L(`${PREFS[R.pref.p]}に +${R.mine.pts.toLocaleString()}pt（今週 ${R.pref.rank}位 / 合計 ${R.pref.pts.toLocaleString()}pt）`, `+${R.mine.pts.toLocaleString()}pt for ${PREFS[R.pref.p]} (this week: #${R.pref.rank}, total ${R.pref.pts.toLocaleString()}pt)`); }
+  else if (R.mode === 'net' && !(+$('pref').value)) $('resPref').textContent = L('都道府県を選ぶと、点が都道府県対抗ランキングに入ります', 'Pick a prefecture to add your points to the weekly ranking');
+  else if (R.mode === 'cpu' && NETOK) $('resPref').textContent = L('CPUと練習の点はランキングに入りません', 'Practice points do not count for the ranking');
   else $('resPref').textContent = '';
   const z = store.get('yh_zukan', []);
-  $('zukan').innerHTML = `<div style="width:100%" class="mini">飲みこみ図鑑 ${z.length}/${TYPES.length}</div>` + TYPES.map((T, t) => `<span class="${G.zNew.includes(t) ? 'new' : z.includes(t) ? 'got' : ''}">${z.includes(t) ? T.n : '？'}</span>`).join('');
+  $('zukan').innerHTML = `<div style="width:100%" class="mini">${L('飲みこみ図鑑', 'Collection')} ${z.length}/${TYPES.length}</div>` + TYPES.map((T, t) => `<span class="${G.zNew.includes(t) ? 'new' : z.includes(t) ? 'got' : ''}">${z.includes(t) ? tn(t) : '？'}</span>`).join('');
   $('resImg').style.display = 'none';
   const best = store.get('yh_best', 0); if (R.mine.pts > best) store.set('yh_best', R.mine.pts);
   showScreen('res');
 }
-function shareText() { const R = RES; const big = R.mine.big; return `やさいホールで${R.n}人中${R.place}位！${big >= 0 ? TYPES[big].n + 'まで飲みこんだ🕳️' : ''} ${R.mine.pts.toLocaleString()}pt\n#やさいホール` + (SITE ? '\n' + HOME : ''); }
+function shareText() { const R = RES; const big = R.mine.big; return (EN ? `Veggie Hole: #${R.place} of ${R.n}!${big >= 0 ? ' Swallowed up to a ' + tn(big) + ' 🕳️' : ''} ${R.mine.pts.toLocaleString()}pt\n#VeggieHole` : `やさいホールで${R.n}人中${R.place}位！${big >= 0 ? TYPES[big].n + 'まで飲みこんだ🕳️' : ''} ${R.mine.pts.toLocaleString()}pt\n#やさいホール`) + (SITE ? '\n' + HOME : ''); }
 function makeImage() {
   renderer.render(scene, camera);
   const W = 1080, Hh = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const x = cv.getContext('2d');
@@ -923,12 +954,12 @@ function makeImage() {
   x.drawImage(canvas, (sw - srcW) / 2, Math.max(0, sh * .5 - srcH * .55), srcW, srcH, 0, 0, W, 860);
   const g = x.createLinearGradient(0, 640, 0, 860); g.addColorStop(0, '#3a241200'); g.addColorStop(1, '#3a2412'); x.fillStyle = g; x.fillRect(0, 640, W, 220); x.fillStyle = '#3a2412'; x.fillRect(0, 860, W, Hh - 860);
   const R = RES; x.textAlign = 'center'; x.fillStyle = '#fffbea';
-  x.font = '900 64px "Dela Gothic One",sans-serif'; x.fillText('やさいホール', W / 2, 90);
-  x.font = '900 120px "Dela Gothic One",sans-serif'; x.fillStyle = R.place === 1 ? '#ffcf4a' : '#fffbea'; x.fillText(`${R.place}位`, W / 2, 900);
-  x.fillStyle = '#fffbea'; x.font = '800 52px "M PLUS Rounded 1c",sans-serif'; x.fillText(`${R.mine.pts.toLocaleString()} pt ・ ${R.n}人中`, W / 2, 980);
-  x.font = '800 46px "M PLUS Rounded 1c",sans-serif'; x.fillStyle = '#ffcf4a'; x.fillText(`「${titleFor(R.mine.big, R.place)}」`, W / 2, 1060);
-  x.fillStyle = '#fffbea'; x.font = '800 40px "M PLUS Rounded 1c",sans-serif'; if (R.mine.big >= 0) x.fillText(`${TYPES[R.mine.big].n}まで飲みこんだ`, W / 2, 1130);
-  x.font = '800 30px "M PLUS Rounded 1c",sans-serif'; x.fillStyle = '#d9c3a0'; x.fillText(SITE ? HOME.replace(/^https?:\/\//, '').replace(/\/$/, '') : '#やさいホール', W / 2, 1290);
+  x.font = '900 64px "Dela Gothic One",sans-serif'; x.fillText(L('やさいホール', 'VEGGIE HOLE'), W / 2, 90);
+  x.font = '900 120px "Dela Gothic One",sans-serif'; x.fillStyle = R.place === 1 ? '#ffcf4a' : '#fffbea'; x.fillText(L(`${R.place}位`, `#${R.place}`), W / 2, 900);
+  x.fillStyle = '#fffbea'; x.font = '800 52px "M PLUS Rounded 1c",sans-serif'; x.fillText(L(`${R.mine.pts.toLocaleString()} pt ・ ${R.n}人中`, `${R.mine.pts.toLocaleString()} pt · of ${R.n}`), W / 2, 980);
+  x.font = '800 46px "M PLUS Rounded 1c",sans-serif'; x.fillStyle = '#ffcf4a'; x.fillText(L(`「${titleFor(R.mine.big, R.place)}」`, `"${titleFor(R.mine.big, R.place)}"`), W / 2, 1060);
+  x.fillStyle = '#fffbea'; x.font = '800 40px "M PLUS Rounded 1c",sans-serif'; if (R.mine.big >= 0) x.fillText(L(`${TYPES[R.mine.big].n}まで飲みこんだ`, `Swallowed up to a ${tn(R.mine.big)}`), W / 2, 1130);
+  x.font = '800 30px "M PLUS Rounded 1c",sans-serif'; x.fillStyle = '#d9c3a0'; x.fillText(SITE ? HOME.replace(/^https?:\/\//, '').replace(/\/$/, '') : L('#やさいホール', '#VeggieHole'), W / 2, 1290);
   return cv.toDataURL('image/png');
 }
 
@@ -940,25 +971,25 @@ const prefSel = $('pref'); PREFS.forEach((p, i) => { const o = document.createEl
 prefSel.value = store.get('yh_pref', 0); prefSel.onchange = () => { store.set('yh_pref', +prefSel.value); loadRank(); };
 function loadRank() {
   const b = $('rankBody');
-  if (!NETOK) { b.textContent = '公開ページで見られます'; return; }
+  if (!NETOK) { b.textContent = L('公開ページで見られます', 'Available on the public page'); return; }
   fetch('/api/hole/rank').then(r => r.ok ? r.json() : Promise.reject()).then(j => {
     const my = +prefSel.value; const list = j.list || [];
-    if (!list.length) { b.innerHTML = 'まだ記録がありません。最初の1点を入れよう！'; return; }
+    if (!list.length) { b.innerHTML = L('まだ記録がありません。最初の1点を入れよう！', 'No points yet this week. Be the first!'); return; }
     const i = list.findIndex(x => x[0] === my);
-    b.innerHTML = '<ol>' + list.slice(0, 5).map(x => `<li class="${x[0] === my ? 'mine' : ''}">${PREFS[x[0]]} ${x[1].toLocaleString()}pt</li>`).join('') + '</ol>' + (my && i >= 5 ? `<div class="mine">${PREFS[my]} は ${i + 1}位</div>` : '');
-  }).catch(() => { b.textContent = '読みこめませんでした'; });
+    b.innerHTML = '<ol>' + list.slice(0, 5).map(x => `<li class="${x[0] === my ? 'mine' : ''}">${PREFS[x[0]]} ${x[1].toLocaleString()}pt</li>`).join('') + '</ol>' + (my && i >= 5 ? L(`<div class="mine">${PREFS[my]} は ${i + 1}位</div>`, `<div class="mine">${PREFS[my]}: #${i + 1}</div>`) : '');
+  }).catch(() => { b.textContent = L('読みこめませんでした', 'Could not load'); });
 }
-$('bRand').onclick = () => { audio(); netStart('rand'); };
-$('bCpu').onclick = () => { audio(); startCpu(); };
+$('bRand').onclick = () => { audio(); brk(() => netStart('rand')); };
+$('bCpu').onclick = () => { audio(); brk(startCpu); };
 $('bFriend').onclick = () => { audio(); showScreen('friend'); $('code').value = store.get('yh_code', '') || Math.random().toString(36).slice(2, 7); };
 $('bFriendBack').onclick = () => showScreen('title');
 $('bJoin').onclick = () => { const c = $('code').value.trim().toLowerCase(); if (!/^[a-z0-9]{3,12}$/.test(c)) { $('code').focus(); $('code').style.borderColor = '#e8462e'; return; } store.set('yh_code', c); netStart('friend', c); };
 $('bStartNow').onclick = () => { if (G.ws && G.ws.readyState === 1) G.ws.send('{"t":"go"}'); };
 $('bWaitBack').onclick = toTitle;
-$('bAgain').onclick = () => { audio(); if (RES && RES.mode === 'net') netStart(G.lastKind || 'rand', G.lastCode); else startCpu(); };
+$('bAgain').onclick = () => { audio(); brk(() => { if (RES && RES.mode === 'net') netStart(G.lastKind || 'rand', G.lastCode); else startCpu(); }); };
 $('bHome').onclick = toTitle;
 $('bShare').onclick = async () => { ev('share'); const t = shareText(); try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (_) { return; } open('https://x.com/intent/post?text=' + encodeURIComponent(t), '_blank'); };
-$('bImg').onclick = () => { ev('image'); const img = $('resImg'); img.src = makeImage(); img.style.display = 'block'; toast('画像を長押し（右クリック）で保存できます', 2.5); };
+$('bImg').onclick = () => { ev('image'); const img = $('resImg'); img.src = makeImage(); img.style.display = 'block'; toast(L('画像を長押し（右クリック）で保存できます', 'Long-press (or right-click) the image to save it'), 2.5); };
 // 合言葉つきのリンクで来た人
 const qRoom = (new URLSearchParams(location.search).get('room') || '').toLowerCase();
 showScreen('title'); loadRank(); ev('open'); { const d = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); let last = ''; try { last = localStorage.getItem('yasaihole.day') || ''; localStorage.setItem('yasaihole.day', d); } catch (_) { } ev(!last ? 'new' : last !== d ? 'ret' : 'same'); }

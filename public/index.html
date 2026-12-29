@@ -554,7 +554,8 @@ function loadAds(){
 /* 広告ボタンを出せるか：本物の広告ID があるか、サーバーなしの動作確認のとき */
 /* リワード広告（H5 ゲーム広告）を出せるか：承認されて H5_REWARD が on のとき。サーバーなしの動作確認では仮の広告 */
 const H5_ON=((document.querySelector('meta[name=h5-reward]')||{}).content||'')==='on';
-const adsAvailable=()=>PORTAL?!!CG&&!cgAdsOff:(adsReal&&H5_ON)||!online;
+const GDP=PORTAL==='gamedistribution'&&window.GDP||null;
+const adsAvailable=()=>PORTAL?(GDP?GDP.available():!!CG&&!cgAdsOff):(adsReal&&H5_ON)||!online;
 function watchAd(done){
   if(PORTAL)return portalAd(done);
   if(adsReal)return realAd(done);
@@ -579,6 +580,7 @@ function realAd(done){
 function audioPause(on){adMute=on;try{if(AC)on?AC.suspend():AC.resume()}catch(e){}}
 /* ゲームサイト版のリワード広告。広告が流れている間は音を止める。出せないとき（adError）はごほうびを渡さない */
 function portalAd(done){
+  if(GDP)return gdReward(done);
   if(!CG)return;
   share$.innerHTML='<div class="wrap"><p>'+L('広告を読み込んでいます…','Loading ad…')+'</p></div>';share$.hidden=false;
   try{CG.ad.requestAd('rewarded',{
@@ -588,6 +590,12 @@ function portalAd(done){
       const t=c==='adsDisabled'?L('このサイトでは、いまは広告を見られません','Ads are not available here right now.'):c==='adCooldown'?L('広告は少し時間をおいてから見られます','Please wait a few minutes before the next ad.'):c==='adblock'?L('広告ブロックを止めると見られます','Please turn off your ad blocker to watch an ad.'):L('いまは見られる広告がありません。少し時間をおいて試してね','No ads available right now. Please try again later.');
       share$.innerHTML='<div class="wrap"><p>'+t+'</p><p style="font-size:11px;color:#8a7c68">('+esc(c)+')</p><div class="sbtns"><button id="adX">'+L('閉じる','Close')+'</button></div></div>';share$.querySelector('#adX').onclick=()=>share$.hidden=true}})}
   catch(e){audioPause(false);share$.hidden=true}
+}
+/* GameDistribution 版のリワード広告（portal-gd.js）。最後まで見たときだけごほうび。広告の間の音は portal-gd.js が止める */
+function gdReward(done){
+  share$.innerHTML='<div class="wrap"><p>'+L('広告を読み込んでいます…','Loading ad…')+'</p></div>';share$.hidden=false;
+  GDP.reward().then(ok=>{if(ok){share$.hidden=true;done();return}
+    share$.innerHTML='<div class="wrap"><p>'+L('いまは見られる広告がありません。少し時間をおいて試してね','No ads available right now. Please try again later.')+'</p><div class="sbtns"><button id="adX">'+L('閉じる','Close')+'</button></div></div>';share$.querySelector('#adX').onclick=()=>share$.hidden=true});
 }
 /* 準備画面の下のディスプレイ広告（ごほうびとは結びつけない。AdSense の規約で「見たらごほうび」は禁止） */
 const MENU_SLOT=(document.querySelector('meta[name=ads-slot-menu]')||{}).content||'';
@@ -766,7 +774,9 @@ function fighter(d,x,z){
     stab:clamp(.55+wide*1.5-d.len*.1+(d.root||0),.45,2.2),cd:0,mood:0,fall:0,hop:0,hitT:-9,hitV:0,brace:0,braceCd:0,dodgeT:-9,st:1,lunge:0,lungeT:0,henkaT:0,slapA:0,slapT:R(.3,.6),sp:0,special:null,spin:0,trail:0,pushCd:0,boostT:-9};
 }
 const cpuLevel=()=>tutorial?0:mode==='banzuke'?BZ_LV[bzI]:mode==='daily'?2:mode==='team'?Math.min(2,level+(team.i>=3?1:0)):mode==='streak'?Math.min(2,level+Math.floor(wins/3)):level;
-function battle(){
+/* GameDistribution 版：取組を始める・次へ・もう一度のボタンで、遊ぶ前に広告（間隔は SDK 任せ）。最初の取組（起動直後）とリワードのあとは出さない */
+function battle(){if(GDP)return GDP.mid(battle0);battle0()}
+function battle0(){
   cgPlay(true);hideSplash();
   const keep=mine;clear();state='fight';clock=0;soil.visible=false;showStage(true);camReset=true;$('#card').hidden=true;$('#meter').hidden=true;$('#hp').hidden=false;
   frames=[];endAt=0;
@@ -834,7 +844,7 @@ function finish(win,out){
     lastResult.wins=bzI;
     if(win&&bzI<9)buttons([[EN?`Next: ${RANKS[bzI+1]}`:`次は${RANKS[bzI+1]}戦`,()=>{bzI++;rival=banzukeRival(bzI);battle()},'main'],mv,sh,[L('やめる','Quit'),()=>menu()]]);
     else if(win)buttons([[L('🏆 横綱撃破！最初から','🏆 Yokozuna beaten! Restart'),startBanzuke,'main'],mv,sh,[L('準備画面へ','Menu'),()=>menu()]]);
-    else buttons((bzAd?[]:adsAvailable()?[[L('▶ 広告を見て再挑戦（1回）','▶ Watch an ad to retry (once)'),()=>watchAd(()=>{bzAd=true;share$.hidden=true;battle()}),'main']]:[[L('📣 シェアして再挑戦（1回）','📣 Share to retry (once)'),()=>shareResult(()=>{bzAd=true;share$.hidden=true;battle()}),'main']]).concat([[L('序ノ口から','From Jonokuchi'),startBanzuke,bzAd?'main':''],mv,sh,[L('準備画面へ','Menu'),()=>menu()]]));
+    else buttons((bzAd?[]:adsAvailable()?[[L('▶ 広告を見て再挑戦（1回）','▶ Watch an ad to retry (once)'),()=>watchAd(()=>{bzAd=true;share$.hidden=true;battle0()}),'main']]:[[L('📣 シェアして再挑戦（1回）','📣 Share to retry (once)'),()=>shareResult(()=>{bzAd=true;share$.hidden=true;battle()}),'main']]).concat([[L('序ノ口から','From Jonokuchi'),startBanzuke,bzAd?'main':''],mv,sh,[L('準備画面へ','Menu'),()=>menu()]]));
     return;
   }
   if(tutorial){
@@ -886,7 +896,7 @@ let pushes=0, goodPushes=0, tutorial=false;
 function firstBout(){
   const d=roll(null,true);addBox(d);addDex(d);setActive(d.uid);mine=activeD();
   let r;for(let k=0;k<60;k++){r=roll(null,true);if(vOf(r).t==='N'&&r.kg<=mine.kg*1.1)break}
-  mode='vs';wins=0;level=1;tutorial=true;rival=r;battle();
+  mode='vs';wins=0;level=1;tutorial=true;rival=r;battle0();
 }
 /* 必殺技：わざゲージがたまると自動で出す */
 const SPECIALS=[['butikamashi','ぶちかまし'],['harite','張り手百連発'],['oroshi','大根おろし']];

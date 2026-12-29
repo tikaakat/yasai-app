@@ -88,9 +88,14 @@ button:focus-visible,a:focus-visible{outline:3px solid #2a7bd8;outline-offset:3p
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, rnd=(a,b)=>a+Math.random()*(b-a);
 const qs=new URLSearchParams(location.search);
-const JA=qs.get('lang')?qs.get('lang')==='ja':/^ja/i.test(navigator.language||'ja');
+/* GameDistribution 版（window.GDP がある）は英語で始める */
+const JA=qs.get('lang')?qs.get('lang')==='ja':!window.GDP&&/^ja/i.test(navigator.language||'ja');
+/* GameDistribution 版：始める・もう一回のボタンで、遊ぶ前に広告（間隔は SDK 任せ）。ふだんはそのまま始める */
+const brk=f=>window.GDP?GDP.mid(f):f();
+/* ネット対戦のつなぎ先。GameDistribution 版は build-gd.mjs が <meta name="net-host"> に本番のホストを入れる（配信先のサイトにはサーバーがないため） */
+const NET_HOST=(document.querySelector('meta[name=net-host]')||{}).content||'';
 const SITE=/(^|\.)spia-net\.com$/.test(location.hostname);
-const ORIGIN_OK=/^https?:$/.test(location.protocol)&&!/claude|anthropic/.test(location.hostname);
+const ORIGIN_OK=!!NET_HOST||/^https?:$/.test(location.protocol)&&!/claude|anthropic/.test(location.hostname);
 function ev(e){ if(!SITE) return; try{ const b=JSON.stringify({e}); (navigator.sendBeacon&&navigator.sendBeacon('/api/vs/ev',new Blob([b],{type:'application/json'})))||fetch('/api/vs/ev',{method:'POST',body:b,headers:{'content-type':'application/json'},keepalive:true}); }catch(_){} }
 (function(){ const d=new Date(Date.now()+9*36e5).toISOString().slice(0,10); let last=''; try{ last=localStorage.getItem('yasaidrop.day')||''; localStorage.setItem('yasaidrop.day',d);}catch(_){} ev('open'); ev(!last?'new':last!==d?'ret':'same'); })();
 
@@ -206,7 +211,7 @@ function botChoose(bd,sk){ const lv=bd.cur, r=LV[lv].r, bs=bd.bodies(); let best
 
 // ================= net =================
 let ws=null;
-function netConnect(room,onMsg,onFail){ if(!ORIGIN_OK){ onFail('nonet'); return; } let opened=false; try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/vs/ws'+(room?'?room='+encodeURIComponent(room):'')); }catch(e){ onFail('nonet'); return; }
+function netConnect(room,onMsg,onFail){ if(!ORIGIN_OK){ onFail('nonet'); return; } let opened=false; try{ ws=new WebSocket(NET_HOST?'wss://'+NET_HOST+'/api/vs/ws':(location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/vs/ws'+(room?'?room='+encodeURIComponent(room):'')); }catch(e){ onFail('nonet'); return; }
   const to=setTimeout(()=>{ if(!opened){ try{ws.close();}catch(e){} onFail('nonet'); } },5000);
   ws.onopen=()=>{ opened=true; clearTimeout(to); }; ws.onerror=()=>{ if(!opened){ clearTimeout(to); onFail('nonet'); } };
   ws.onmessage=e=>{ let m; try{ m=JSON.parse(e.data); }catch(_){ return; } onMsg(m); }; ws.onclose=()=>{ if(opened) onMsg({t:'closed'}); }; }
@@ -354,16 +359,16 @@ addEventListener('keydown',e=>{ if(S.mode!=='play'||S.phase!=='play') return; co
 addEventListener('contextmenu',e=>e.preventDefault());
 
 // ================= buttons =================
-$('bNet').onclick=()=>seekNet(null);
+$('bNet').onclick=()=>brk(()=>seekNet(null));
 $('bRoom').onclick=()=>{ const code=Array.from({length:5},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*31)]).join(''); seekNet(code); };
 $('waitCancel').onclick=toTitle; $('waitCpu').onclick=()=>{ clearInterval(S.waitI); startCpu(1); };
 $('copyRoom').onclick=async()=>{ try{ await navigator.clipboard.writeText(S.roomLink||''); toast(T.copied); }catch(e){ toast('×'); } };
-$('again').onclick=()=>{ initAudio(); if(S.kind==='net') seekNet(null); else startCpu(S.lvl); };
+$('again').onclick=()=>{ initAudio(); brk(()=>{ if(S.kind==='net') seekNet(null); else startCpu(S.lvl); }); };
 $('menu').onclick=toTitle; $('quit').onclick=()=>{ if(S.kind==='net'&&S.mode==='play') netSend({t:'over',why:'top',score:S.me.score}); toTitle(); };
 $('share').addEventListener('click',()=>ev('share'));
 $('copy').onclick=async()=>{ ev('share'); try{ await navigator.clipboard.writeText(S.shareTxt||''); toast(T.copied); }catch(e){ toast('×'); } };
 $('mute').onclick=()=>{ initAudio(); muted=!muted; $('mute').textContent=muted?'×':'♪'; };
-T.cpu.forEach((n,i)=>{ const b=document.createElement('button'); b.className='b lvl'; b.textContent=n; b.onclick=()=>{ initAudio(); startCpu(i); }; $('cpuRow').appendChild(b); });
+T.cpu.forEach((n,i)=>{ const b=document.createElement('button'); b.className='b lvl'; b.textContent=n; b.onclick=()=>{ initAudio(); brk(()=>startCpu(i)); }; $('cpuRow').appendChild(b); });
 if(!JA) $('foot').innerHTML='by <a href="https://spia-net.com/" target="_blank" rel="noopener">spia-net</a> ・ <a href="https://spia-net.com/contact/" target="_blank" rel="noopener">Contact</a> ・ <a href="/games-privacy.html" target="_blank" rel="noopener">Privacy (Japanese)</a>'; $('tag').textContent=T.tag; $('bNet').textContent=T.net; $('bRoom').textContent=T.room; $('cpuH').textContent=T.cpuH; $('howH').textContent=T.howH; $('how').innerHTML=T.how.map(s=>'<li></li>').join(''); [...$('how').children].forEach((li,i)=>li.textContent=T.how[i]);
 $('waitCpu').textContent=T.vsCpu; $('waitCancel').textContent=T.cancel; $('copyRoom').textContent=T.copyLink; $('again').textContent=T.again; $('share').textContent=T.share; $('copy').textContent=T.copy; $('menu').textContent=T.menu;
 if(!JA){ document.documentElement.lang='en'; document.title='Veggie Drop'; $('logo').innerHTML='VEGGIE<span>DROP</span>'; }
