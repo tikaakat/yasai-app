@@ -250,7 +250,10 @@ export default {
       const adsHead = client ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}" crossorigin="anonymous"${url.searchParams.get('adtest') === '1' ? ' data-adbreak-test="on"' : ''}></script>\n<script>window.adsbygoogle = window.adsbygoogle || []; var adBreak = adConfig = function(o) {adsbygoogle.push(o);}</script>` : '';
       /* H5_REWARD：H5 ゲーム広告（リワード）を使うか。承認されるまでは off。ADSENSE_SLOT_MENU：準備画面のディスプレイ広告 */
       const h5 = env.H5_REWARD === 'on' ? 'on' : 'off', slot = /^\d+$/.test(env.ADSENSE_SLOT_MENU || '') ? env.ADSENSE_SLOT_MENU : '';
-      const body = f.b64 ? Uint8Array.from(atob(f.b64), c => c.charCodeAt(0)) : f.body.replaceAll('%ORIGIN%', url.origin).replaceAll('%ADSENSE_CLIENT%', client).replace('<!--ADS_HEAD-->', adsHead).replaceAll('%H5_REWARD%', h5).replaceAll('%ADSENSE_SLOT_MENU%', client ? slot : '');
+      /* ぺったん！・やさいドロップ・やさいホールのディスプレイ広告：ゲームごとの広告ユニットID（空なら広告を出さない）。public/ads-display.js が差し込む */
+      const gameSlot = {pettan: env.ADSENSE_SLOT_PETTAN, yasaidrop: env.ADSENSE_SLOT_YASAIDROP, yasaihole: env.ADSENSE_SLOT_YASAIHOLE}[path.split('/')[1]] || '';
+      const adsDisplay = client && /^\d+$/.test(gameSlot) ? `<meta name="ads-client" content="${client}">\n<meta name="ads-slot" content="${gameSlot}">\n<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}" crossorigin="anonymous"></script>\n<script src="/ads-display.js" defer></script>` : '';
+      const body = f.b64 ? Uint8Array.from(atob(f.b64), c => c.charCodeAt(0)) : f.body.replaceAll('%ORIGIN%', url.origin).replaceAll('%ADSENSE_CLIENT%', client).replace('<!--ADS_HEAD-->', adsHead).replace('<!--ADS_DISPLAY-->', adsDisplay).replaceAll('%H5_REWARD%', h5).replaceAll('%ADSENSE_SLOT_MENU%', client ? slot : '');
       return new Response(body, {headers: {'content-type': f.type, 'cache-control': f.b64 ? 'public, max-age=86400' : 'public, max-age=60'}});
     }
     /* やさいドロップのネット対戦（WebSocket）。?room=合言葉 で友だち対戦。組むのは Durable Object（VsHub） */

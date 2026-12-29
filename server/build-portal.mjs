@@ -30,6 +30,8 @@ for (const f of ['privacy.html', 'terms.html']) rmSync(out + f, {force: true});
 rmSync(out + 'pettan', {recursive: true, force: true});
 rmSync(out + 'yasaidrop', {recursive: true, force: true});
 rmSync(out + 'yasaihole', {recursive: true, force: true});
+rmSync(out + 'ads-display.js', {force: true});
+rmSync(out + 'games-privacy.html', {force: true});
 rmSync(out + 'vendor/three/addons', {recursive: true, force: true});
 rmSync(out + 'vendor/matter', {recursive: true, force: true});
 if (/(terms|privacy)\.html/.test(html.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').match(/if\(PORTAL\)\{[\s\S]*?\}else /)?.[0] || '')) throw new Error('CrazyGames 版の準備画面に規約・プライバシーへのリンクが残っています');
