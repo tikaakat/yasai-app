@@ -3,8 +3,8 @@ name = "yasai-sumo"
 main = "server/worker.js"
 compatibility_date = "2024-11-01"
 
-# 公開先：dosukoi.spia-net.com（workers.dev でも見られる）。ぺったん！は pettan.spia-net.com（dosukoi.spia-net.com/pettan/ でも見られる）。やさいドロップは yasaidrop.spia-net.com（/yasaidrop/ でも）
-routes = [{ pattern = "dosukoi.spia-net.com", custom_domain = true }, { pattern = "pettan.spia-net.com", custom_domain = true }, { pattern = "yasaidrop.spia-net.com", custom_domain = true }]
+# 公開先：dosukoi.spia-net.com（workers.dev でも見られる）。ぺったん！は pettan.spia-net.com（dosukoi.spia-net.com/pettan/ でも見られる）。やさいドロップは yasaidrop.spia-net.com（/yasaidrop/ でも）。やさいホールは yasaihole.spia-net.com（/yasaihole/ でも）
+routes = [{ pattern = "dosukoi.spia-net.com", custom_domain = true }, { pattern = "pettan.spia-net.com", custom_domain = true }, { pattern = "yasaidrop.spia-net.com", custom_domain = true }, { pattern = "yasaihole.spia-net.com", custom_domain = true }]
 
 # エラーや動作の記録を Cloudflare の管理画面（Workers → yasai-sumo → ログ）で見られるようにする
 [observability]
@@ -29,6 +29,19 @@ class_name = "VsHub"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["VsHub"]
+
+# やさいホールのネット対戦（1試合の部屋 HoleRoom と、部屋決め・都道府県ランキングの HoleHub）
+[[durable_objects.bindings]]
+name = "HOLE_ROOM"
+class_name = "HoleRoom"
+
+[[durable_objects.bindings]]
+name = "HOLE_HUB"
+class_name = "HoleHub"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["HoleRoom", "HoleHub"]
 
 # データベース（Cloudflare D1・アジア太平洋）
 [[d1_databases]]

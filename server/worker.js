@@ -1,3 +1,5 @@
+import {HoleRoom, HoleHub} from './hole.js';
+export {HoleRoom, HoleHub};
 /* 野菜相撲 大根の陣：Cloudflare Workers のサーバー
    - /api/* は JSON API。それ以外は public/ のファイル（ゲーム本体。build-static.mjs で組み込み）を返す
    - 抜く（ガチャ）はサーバーで抽選し、回数もサーバーで数える
@@ -209,7 +211,15 @@ routes['POST /api/vs/ev'] = async (req, db, u, body) => {
   return json({ok: true});
 };
 
-const OPEN = new Set(['POST /api/register', 'POST /api/transfer/redeem', 'POST /api/pettan', 'POST /api/vs/ev']);
+/* やさいホールの遊ばれ方の数（ぺったん！と同じ形。端末や人は記録しない） */
+const HOLE_EV = new Set(['open', 'new', 'ret', 'same', 'start_rand', 'start_friend', 'start_cpu', 'end_net', 'end_cpu', 'place1', 'place2', 'place3', 'place4', 'place5', 'place6', 'share', 'image']);
+routes['POST /api/hole/ev'] = async (req, db, u, body) => {
+  if (!HOLE_EV.has(body.e)) return fail(400, 'bad_event');
+  await db.prepare('INSERT INTO yasaihole_stats (day, ev, n) VALUES (?, ?, 1) ON CONFLICT(day, ev) DO UPDATE SET n = n + 1').bind(jstDay(), body.e).run();
+  return json({ok: true});
+};
+
+const OPEN = new Set(['POST /api/register', 'POST /api/transfer/redeem', 'POST /api/pettan', 'POST /api/vs/ev', 'POST /api/hole/ev']);
 
 export default {
   async fetch(req, env) {
@@ -229,6 +239,9 @@ export default {
       /* やさいドロップ：yasaidrop.spia-net.com の / と、どのホストでも /yasaidrop/ で出す */
       if (url.hostname.startsWith('yasaidrop.') && (path === '/' || path === '/index.html')) path = '/yasaidrop/index.html';
       if (path === '/yasaidrop' || path === '/yasaidrop/') path = '/yasaidrop/index.html';
+      /* やさいホール：yasaihole.spia-net.com の / と、どのホストでも /yasaihole/ で出す */
+      if (url.hostname.startsWith('yasaihole.') && (path === '/' || path === '/index.html')) path = '/yasaihole/index.html';
+      if (path === '/yasaihole' || path === '/yasaihole/') path = '/yasaihole/index.html';
       const f = STATIC[path === '/' ? '/index.html' : path];
       if (!f) return new Response('not found', {status: 404});
       /* 画像は base64 で組み込んであるので戻す。HTML の %ORIGIN% は公開先のURLに置き換える（シェア用の画像URL） */
@@ -246,6 +259,15 @@ export default {
       if (room && !/^[a-z0-9]{3,12}$/.test(room)) return new Response('bad room', {status: 400});
       return env.VS_HUB.get(env.VS_HUB.idFromName(room ? 'room-' + room : 'lobby')).fetch(req);
     }
+    /* やさいホールのネット対戦（部屋は HoleRoom、部屋決めとランキングは HoleHub） */
+    if (url.pathname === '/api/hole/ws') {
+      const room = (url.searchParams.get('room') || '').toLowerCase();
+      if (!/^(r-[a-z0-9]{6,12}|f-[a-z0-9]{3,12})$/.test(room)) return new Response('bad room', {status: 400});
+      const u = new URL(req.url); u.searchParams.set('room', room);
+      return env.HOLE_ROOM.get(env.HOLE_ROOM.idFromName(room)).fetch(new Request(u, req));
+    }
+    if (url.pathname === '/api/hole/join' && req.method === 'POST') return env.HOLE_HUB.get(env.HOLE_HUB.idFromName('hub')).fetch(new Request('https://hub/join', {method: 'POST', headers: req.headers}));
+    if (url.pathname === '/api/hole/rank' && req.method === 'GET') return env.HOLE_HUB.get(env.HOLE_HUB.idFromName('hub')).fetch('https://hub/rank');
     if (url.pathname === '/api/health') return json({ok: true});
     const key = `${req.method} ${url.pathname}`, h = routes[key];
     if (!h) return fail(404, 'not_found');
