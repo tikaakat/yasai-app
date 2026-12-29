@@ -29,7 +29,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fd0ef;color:var(--in
 @keyframes pop{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}25%{transform:translate(-50%,-65%) scale(1.15);opacity:1}75%{opacity:1}100%{transform:translate(-50%,-120%) scale(1);opacity:0}}
 #center{position:absolute;left:0;right:0;top:38%;text-align:center;font-size:clamp(44px,14vw,96px);color:#fff;-webkit-text-stroke:4px var(--ink);paint-order:stroke;transform:translateY(-50%);pointer-events:none}
 #center small{display:block;font-family:"M PLUS Rounded 1c",system-ui,sans-serif;font-weight:800;font-size:.24em;-webkit-text-stroke:3px var(--ink);color:#fff}
-.panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px 16px max(18px,env(safe-area-inset-bottom));text-align:center;overflow-y:auto;touch-action:pan-y;background:#fff6e4e8;z-index:5}
+.panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;justify-content:safe center;gap:10px;padding:18px 16px max(18px,env(safe-area-inset-bottom));text-align:center;overflow-y:auto;touch-action:pan-y;background:#fff6e4e8;z-index:5}
 .panel[hidden]{display:none}
 #logo{font-size:clamp(48px,14vw,96px);line-height:1;color:#fff;-webkit-text-stroke:4px var(--ink);paint-order:stroke;text-shadow:0 6px 0 var(--ink)}
 #logo span{display:block;color:var(--green)}
@@ -49,9 +49,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fd0ef;color:var(--in
 #roomLink{font-weight:800;font-size:15px;word-break:break-all;background:#fff;border:2px dashed var(--ink);border-radius:12px;padding:10px;width:min(420px,100%);user-select:all;-webkit-user-select:all}
 #waitT{font-size:44px}
 #toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-weight:800;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
-#foot{font-size:11px;opacity:.6}
+#foot{font-size:11px;opacity:.6}#foot a{color:inherit}
 button:focus-visible,a:focus-visible{outline:3px solid #2a7bd8;outline-offset:3px}
 </style>
+<!--ADS_DISPLAY-->
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -64,7 +65,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #2a7bd8;outline-offset:3p
   <div class="card"><h3 id="cpuH">CPUと対戦</h3><div class="row" id="cpuRow"></div></div>
   <div class="card"><h3 id="howH">あそびかた</h3><ol class="how" id="how"></ol></div>
   <div id="rec" style="font-weight:800;font-size:13px"></div>
-  <div id="foot"></div>
+  <div id="foot">運営：<a href="https://spia-net.com/" target="_blank" rel="noopener">spia-net</a> ・ <a href="https://spia-net.com/contact/" target="_blank" rel="noopener">お問い合わせ</a> ・ <a href="/games-privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a></div>
+  <div class="adbox"></div>
 </section>
 <section id="wait" class="panel" hidden>
   <div id="waitMsg" class="big" style="font-size:24px"></div>
@@ -78,6 +80,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #2a7bd8;outline-offset:3p
   <div id="rStats"></div>
   <div class="row"><button id="again" class="b b1 big"></button></div>
   <div class="row"><a id="share" class="b" target="_blank" rel="noopener"></a><button id="copy" class="b"></button><button id="menu" class="b"></button></div>
+  <div class="adbox"></div>
 </section>
 <div id="toast"></div>
 <script>
@@ -361,7 +364,7 @@ $('share').addEventListener('click',()=>ev('share'));
 $('copy').onclick=async()=>{ ev('share'); try{ await navigator.clipboard.writeText(S.shareTxt||''); toast(T.copied); }catch(e){ toast('×'); } };
 $('mute').onclick=()=>{ initAudio(); muted=!muted; $('mute').textContent=muted?'×':'♪'; };
 T.cpu.forEach((n,i)=>{ const b=document.createElement('button'); b.className='b lvl'; b.textContent=n; b.onclick=()=>{ initAudio(); startCpu(i); }; $('cpuRow').appendChild(b); });
-$('tag').textContent=T.tag; $('bNet').textContent=T.net; $('bRoom').textContent=T.room; $('cpuH').textContent=T.cpuH; $('howH').textContent=T.howH; $('how').innerHTML=T.how.map(s=>'<li></li>').join(''); [...$('how').children].forEach((li,i)=>li.textContent=T.how[i]);
+if(!JA) $('foot').innerHTML='by <a href="https://spia-net.com/" target="_blank" rel="noopener">spia-net</a> ・ <a href="https://spia-net.com/contact/" target="_blank" rel="noopener">Contact</a> ・ <a href="/games-privacy.html" target="_blank" rel="noopener">Privacy (Japanese)</a>'; $('tag').textContent=T.tag; $('bNet').textContent=T.net; $('bRoom').textContent=T.room; $('cpuH').textContent=T.cpuH; $('howH').textContent=T.howH; $('how').innerHTML=T.how.map(s=>'<li></li>').join(''); [...$('how').children].forEach((li,i)=>li.textContent=T.how[i]);
 $('waitCpu').textContent=T.vsCpu; $('waitCancel').textContent=T.cancel; $('copyRoom').textContent=T.copyLink; $('again').textContent=T.again; $('share').textContent=T.share; $('copy').textContent=T.copy; $('menu').textContent=T.menu;
 if(!JA){ document.documentElement.lang='en'; document.title='Veggie Drop'; $('logo').innerHTML='VEGGIE<span>DROP</span>'; }
 

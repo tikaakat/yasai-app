@@ -56,3 +56,7 @@ ADSENSE_CLIENT = "ca-pub-1675960433520636"
 H5_REWARD = "off"
 # 準備画面の下に出すディスプレイ広告の広告ユニットID（data-ad-slot の数字）。空なら出さない。dosukoi-menu：固定 300×250
 ADSENSE_SLOT_MENU = "6902621432"
+# ぺったん！・やさいドロップ・やさいホールのディスプレイ広告（タイトル・結果の画面の下、固定 300×250）の広告ユニットID。空なら出さない
+ADSENSE_SLOT_PETTAN = ""
+ADSENSE_SLOT_YASAIDROP = ""
+ADSENSE_SLOT_YASAIHOLE = ""

@@ -77,7 +77,7 @@
 ## ぺったん！（餅つき・2026-12-27 追加）
 - 別のゲーム。`public/pettan/index.html`（three.js、1ファイル。three は `/vendor/three/` を共用）、`public/pettan/og.jpg`（シェア用 1200×630）、`public/pettan/icon.png`。
 - 公開先：https://pettan.spia-net.com （同じ Worker の独自ドメイン。`wrangler.toml` の routes）。どのホストでも `/pettan/` で同じものが出る（例：dosukoi.spia-net.com/pettan/）。
-- 中身：餅になって杵から逃げる側／杵で餅をつかまえる側を選ぶ30秒の対戦（CPU 8人）。保存は端末だけ（localStorage の `pettan.*`）。ログイン・広告なし。
+- 中身：餅になって杵から逃げる側／杵で餅をつかまえる側を選ぶ30秒の対戦（CPU 8人）。保存は端末だけ（localStorage の `pettan.*`）。ログインなし。広告は下の「ぺったん！・やさいドロップ・やさいホールの広告」。
 - シェア文と結果画像に、開いているサイトのURLを入れる（spia-net.com・workers.dev・127.0.0.1 のときだけ）。
 - 遊ばれ方の数：`POST /api/pettan`（`{e}`）。日本時間の日ごと・種類ごとの回数だけを D1 の `pettan_stats` に数える（端末や人は記録しない）。種類：open（開いた）/new（初めて）/ret（別の日にまた来た）/same（同じ日にまた開いた）/play（その回で1回以上遊んだ）/mochi・kine・daily（選んだ遊び方）/round（1回戦が終わった）/share（Xシェア・文をコピー）/image（画像にした）。
   - 見方：`npx wrangler d1 execute yasai-sumo --remote --command "SELECT * FROM pettan_stats ORDER BY day DESC, ev"`
@@ -89,7 +89,7 @@
 - 別のゲーム。落として同じ野菜をくっつけ、大きく育てて相手に土だまを送る2分の対戦。`public/yasaidrop/index.html`（1ファイル）、`og.png`（1200×630）、`icon.png`。物理は matter.js 0.19.0（`public/vendor/matter/`、自前配信）。
 - 公開先：https://yasaidrop.spia-net.com （同じ Worker の独自ドメイン）。どのホストでも `/yasaidrop/` で同じものが出る。
 - ネット対戦：WebSocket で `/api/vs/ws`（ランダム）・`/api/vs/ws?room=合言葉`（友だち、英小文字と数字3〜12字）。組むのは Durable Object `VsHub`（`server/worker.js` の最後、`wrangler.toml` の `VS_HUB`）。サーバーは2人を組んで盤面(s)・土だま(a)・終わり(over)を相手に中継するだけ（勝敗は端末の申告）。つながらなければ自動で CPU 戦。
-- 保存は端末だけ（localStorage の `yasaidrop1`・`yasaidrop.day`）。ログイン・広告なし。
+- 保存は端末だけ（localStorage の `yasaidrop1`・`yasaidrop.day`）。ログインなし。広告は下の「ぺったん！・やさいドロップ・やさいホールの広告」。
 - 遊ばれ方の数：`POST /api/vs/ev`（`{e}`）を D1 の `yasaidrop_stats` に日ごと・種類ごとに数える（*.spia-net.com のときだけ送る）。種類：open/new/ret/same/start_cpu/start_net（合言葉も含む）/win/lose/draw/share。テーブル追加：`server/migrations/0003_yasaidrop_stats.sql`
   - 見方：`npx wrangler d1 execute yasai-sumo --remote --command "SELECT * FROM yasaidrop_stats ORDER BY day DESC, ev"`
 - 元のファイルは claude.ai のアーティファクト「やさいドロップ」（slug 43d93247-a118-4ecf-b7bc-a9db092b196a）。こちらに取り込むとき、matter.js の読み先・og:image・アイコン・計測（open など）を足した。
@@ -99,9 +99,17 @@
 - 公開先：https://yasaihole.spia-net.com （同じ Worker の独自ドメイン）。どのホストでも `/yasaihole/` で同じものが出る。
 - 対戦サーバー：`server/hole.js`（Durable Object `HoleRoom`＝1試合の部屋、`HoleHub`＝ランダム対戦の部屋決めと今週の都道府県対抗ランキング（HoleHub 内の SQLite、D1 ではない））、`server/hole-sim.js`（対戦の計算。ブラウザ側も同じものを中に持つ）。`wrangler.toml` の `HOLE_ROOM`・`HOLE_HUB`（migration v2）。
   - `POST /api/hole/join`（部屋名。IP ごと30回/分）・`GET /api/hole/ws?room=r-xxxx|f-合言葉&pref=0..47`・`GET /api/hole/rank`。飲みこみ・点・勝敗・ランキングへの加点はサーバーで計算（端末からは自分の穴の位置だけ。速さの上限で切り詰め）。都道府県を選んでいない人の点はランキングに入らない。
-- 保存は端末だけ（localStorage）。ログイン・広告なし。
+- 保存は端末だけ（localStorage）。ログインなし。広告は下の「ぺったん！・やさいドロップ・やさいホールの広告」。
 - 遊ばれ方の数：`POST /api/hole/ev` を D1 の `yasaihole_stats` に日ごと・種類ごとに数える（*.spia-net.com のときだけ送る）。種類：open/new/ret/same/start_rand/start_friend/start_cpu/end_net/end_cpu/place1〜6/share/image。テーブル追加：`server/migrations/0004_yasaihole_stats.sql`
 - 元のファイルは claude.ai のアーティファクト「やさいホール」（slug 77313851-d52c-4dcc-b6a1-09b51f6717b2）。取り込むとき、three の読み先（jsdelivr → /vendor）・og:image とアイコンの場所・計測（new/ret/same）を変えた。
+
+## ぺったん！・やさいドロップ・やさいホールの広告（2026-12-29 作業ブランチ。本番は未公開）
+- AdSense のディスプレイ広告（固定 300×250）を、タイトル画面と結果画面の下に1枠ずつ。遊んでいる最中の画面には出さない。ボタンの下に置き、隠さない。**ごほうびとは結びつけない**。
+- 広告ユニットID は `wrangler.toml` の `ADSENSE_SLOT_PETTAN`・`ADSENSE_SLOT_YASAIDROP`・`ADSENSE_SLOT_YASAIHOLE`（ゲームごと）。空ならそのゲームに広告のコードを一切入れない。
+- 仕組み：各ゲームの `<head>` の `<!--ADS_DISPLAY-->` を、サーバーが広告ID・ユニットID の meta、adsbygoogle.js、`/ads-display.js` に置き換える。`public/ads-display.js` は、`.adbox` の枠が画面に見えたときに1回だけ広告を差し込む（隠れた枠には入れない。画面を出し直しても読み直さない）。`?adtest=1` で `data-adtest="on"`。
+- プライバシーポリシー：3本共通の `public/games-privacy.html`（各ゲームの運営表記の横にリンク）。
+- ads.txt：どのホストでも Worker が `/ads.txt` を返す（dosukoi と同じ）。自動広告は AdSense の画面でオフにしてある前提（サイトごとの設定。サブドメインに効いているかは未確認）。
+- CrazyGames 版の zip には `ads-display.js`・`games-privacy.html` を入れない。
 
 ## ゲームの決まりごと
 - ボタンは `touch-action:manipulation`（上からでもスクロールできる）。「長押しで抜く」だけ `none`（`button.hold`）。
