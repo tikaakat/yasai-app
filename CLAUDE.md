@@ -23,7 +23,7 @@
 | `wrangler.toml` | Cloudflare の設定（独自ドメイン・D1・広告ID・連打制限・ログ） |
 | `docs/DEPLOY.md` | 公開手順 |
 | `server/build-portal.mjs` | ゲームサイト（CrazyGames）向けの版を `dist/` に作る（`npm run build:portal`） |
-| `public/pettan/` `public/yasaidrop/` | 別のゲーム（ぺったん！・やさいドロップ。下の節） |
+| `public/pettan/` `public/yasaidrop/` `public/yasaihole/` | 別のゲーム（ぺったん！・やさいドロップ・やさいホール。下の節） |
 | `docs/PROMOTION.md` | 広く知ってもらうための手順（ゲームサイト・SNS・広告の別の道） |
 
 - 公開：`npm run deploy`（`wrangler deploy`）。GitHub への push では公開されない。
@@ -93,6 +93,15 @@
 - 遊ばれ方の数：`POST /api/vs/ev`（`{e}`）を D1 の `yasaidrop_stats` に日ごと・種類ごとに数える（*.spia-net.com のときだけ送る）。種類：open/new/ret/same/start_cpu/start_net（合言葉も含む）/win/lose/draw/share。テーブル追加：`server/migrations/0003_yasaidrop_stats.sql`
   - 見方：`npx wrangler d1 execute yasai-sumo --remote --command "SELECT * FROM yasaidrop_stats ORDER BY day DESC, ev"`
 - 元のファイルは claude.ai のアーティファクト「やさいドロップ」（slug 43d93247-a118-4ecf-b7bc-a9db092b196a）。こちらに取り込むとき、matter.js の読み先・og:image・アイコン・計測（open など）を足した。
+
+## やさいホール（穴になって畑を飲みこむネット対戦・2026-12-29 追加）
+- 別のゲーム。最大6人（足りない分は CPU）の90秒対戦。`public/yasaihole/index.html`（three.js、1ファイル。three と `three/addons/utils/BufferGeometryUtils.js` は `/vendor/three/` を共用）、`og.jpg`（1200×630）、`icon.png`。
+- 公開先：https://yasaihole.spia-net.com （同じ Worker の独自ドメイン）。どのホストでも `/yasaihole/` で同じものが出る。
+- 対戦サーバー：`server/hole.js`（Durable Object `HoleRoom`＝1試合の部屋、`HoleHub`＝ランダム対戦の部屋決めと今週の都道府県対抗ランキング（HoleHub 内の SQLite、D1 ではない））、`server/hole-sim.js`（対戦の計算。ブラウザ側も同じものを中に持つ）。`wrangler.toml` の `HOLE_ROOM`・`HOLE_HUB`（migration v2）。
+  - `POST /api/hole/join`（部屋名。IP ごと30回/分）・`GET /api/hole/ws?room=r-xxxx|f-合言葉&pref=0..47`・`GET /api/hole/rank`。飲みこみ・点・勝敗・ランキングへの加点はサーバーで計算（端末からは自分の穴の位置だけ。速さの上限で切り詰め）。都道府県を選んでいない人の点はランキングに入らない。
+- 保存は端末だけ（localStorage）。ログイン・広告なし。
+- 遊ばれ方の数：`POST /api/hole/ev` を D1 の `yasaihole_stats` に日ごと・種類ごとに数える（*.spia-net.com のときだけ送る）。種類：open/new/ret/same/start_rand/start_friend/start_cpu/end_net/end_cpu/place1〜6/share/image。テーブル追加：`server/migrations/0004_yasaihole_stats.sql`
+- 元のファイルは claude.ai のアーティファクト「やさいホール」（slug 77313851-d52c-4dcc-b6a1-09b51f6717b2）。取り込むとき、three の読み先（jsdelivr → /vendor）・og:image とアイコンの場所・計測（new/ret/same）を変えた。
 
 ## ゲームの決まりごと
 - ボタンは `touch-action:manipulation`（上からでもスクロールできる）。「長押しで抜く」だけ `none`（`button.hold`）。
