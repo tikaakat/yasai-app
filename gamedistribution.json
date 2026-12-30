@@ -1,7 +1,7 @@
 {
   "_説明": "GameDistribution の Game ID（管理画面でゲームを登録すると出る32文字）。空のままでも作れるが、広告は出ない。npm run build:gd で dist/gamedistribution/ に作る",
-  "dosukoi": "",
-  "pettan": "",
+  "dosukoi": "4432a350a85f4cb4bdd780dc43ce915b",
+  "pettan": "f9784539af28402cbf8a03130e215273",
   "yasaidrop": "",
   "yasaihole": ""
 }

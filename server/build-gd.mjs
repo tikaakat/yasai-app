@@ -49,12 +49,14 @@ for (const [name, g] of Object.entries(GAMES)) {
   html = html.replace(g.mark, head).replace('<!--ADS_DISPLAY-->', '').replace('<!--ADS_HEAD-->', '')
     .replaceAll('%ADSENSE_CLIENT%', '').replaceAll('%ADSENSE_SLOT_MENU%', '').replaceAll('%H5_REWARD%', 'off')
     .replaceAll('%ORIGIN%', '')
+    /* 野菜相撲の中にある AdSense の読み込み（広告ID が無いと動かない）も、配信先の審査で誤解されないよう URL ごと消す */
+    .replaceAll('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=', '')
     /* 絶対パスを相対パスに（配信先では https://html5.gamedistribution.com/<ID>/ の下に置かれる） */
     .replaceAll('"/vendor/', '"./vendor/')
     .replaceAll(`"/${g.dir}icon.png"`, '"icon.png"');
   /* SNS 向けの meta（og:・twitter:）は外す */
   html = html.replace(/^<meta (property="og:|name="twitter:)[^\n]*\n/gm, '');
-  if (/ca-pub-\d|%[A-Z_]+%|src="[^"]*adsbygoogle|ads-display\.js/.test(html)) throw new Error(name + '：広告ID・AdSense・置き換え用の文字が残っています');
+  if (/ca-pub-\d|%[A-Z_]+%|googlesyndication|src="[^"]*adsbygoogle|ads-display\.js/.test(html)) throw new Error(name + '：広告ID・AdSense・置き換え用の文字が残っています');
   if (/(src|href)=["']\/[^/]|["']\/vendor\//.test(html.replace(/<a [^>]*>/g, ''))) throw new Error(name + '：絶対パスの読み込みが残っています');
   writeFileSync(out + 'index.html', html);
   if (!id) console.warn(`  ${name}：Game ID が空です（gamedistribution.json）。このままでは広告が出ません`);
