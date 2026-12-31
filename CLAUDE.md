@@ -24,6 +24,7 @@
 | `docs/DEPLOY.md` | 公開手順 |
 | `server/build-portal.mjs` | ゲームサイト（CrazyGames）向けの版を `dist/` に作る（`npm run build:portal`） |
 | `public/pettan/` `public/yasaidrop/` `public/yasaihole/` | 別のゲーム（ぺったん！・やさいドロップ・やさいホール。下の節） |
+| `server/build-gd.mjs` | GameDistribution 向けの版を4本ぶん `dist/gamedistribution/` に作る（`npm run build:gd`。Game ID は `gamedistribution.json`） |
 | `docs/PROMOTION.md` | 広く知ってもらうための手順（ゲームサイト・SNS・広告の別の道） |
 
 - 公開：`npm run deploy`（`wrangler deploy`）。GitHub への push では公開されない。
@@ -69,6 +70,14 @@
   - 名前（例：練馬丸）・番付つきの名前はサーバーに日本語のまま保存し、表示のときに `nm()` でローマ字にする（Nerimamaru）
   - 利用規約・プライバシーポリシーは日本語のまま（英語表示ではリンクに「(Japanese)」と出す）
   - 2026-12-13：本番に公開し、実機（スマホ）で英語版の表示を確認済み。
+
+## ゲームサイト（GameDistribution）版（2026-12-29 作業ブランチ。未登録・未投稿）
+- 4本（野菜相撲・ぺったん！・やさいドロップ・やさいホール）を `npm run build:gd` で `dist/gamedistribution/<名前>.zip` に作る。Game ID は `gamedistribution.json`（GD の管理画面で登録すると出る。空なら広告なし）。
+- `public/portal-gd.js`（GD 版にだけ入る）：GD の SDK を読み、`window.GDP.mid(fn)`（ボタンで広告→終わったら fn）・`GDP.reward()`（リワード）。広告の間はページの音（AudioContext）をすべて止める。SDK が読めなければ広告なしで進む。
+- 各ゲームは `window.GDP` があるとき：英語で始める・始める/もう一回のボタンで `brk()`（野菜相撲は `battle()`）を通して広告。ふだんの版では何もしない。
+- サーバー：やさいドロップのネット対戦は `<meta name="net-host">` で yasaidrop.spia-net.com につなぐ。やさいホールは CPU 戦だけ（`/api/hole/join`・`rank` が別サイトから呼べないため）。外へのリンク（シェア・運営表記）は CSS で隠す。
+- 説明文・操作・表紙画像・審査の見込み：`docs/gamedistribution/README.md`。
+- やさいホールに英語表示を足した（`?lang=` → GD 版 → ブラウザの言語。ふだんの版にも効く）。
 
 ## アクセス解析
 - Cloudflare Web Analytics（Cookie なし）。spia-net.com のゾーンの自動計測がゲームのページにも入る。管理画面でホスト名 `dosukoi.spia-net.com` で絞り込む。

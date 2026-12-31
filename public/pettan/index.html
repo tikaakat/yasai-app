@@ -165,7 +165,10 @@ const MT=[{react:[.12,.26],wait:[.3,.6],greed:[.6,1.2],bait:0,handP:.25,commit:.
           {react:[.08,.19],wait:[.12,.4],greed:[.5,1.1],bait:.3,handP:.35,commit:.15,see:.25},
           {react:[.06,.17],wait:[.08,.25],greed:[.3,.7],bait:.45,handP:.45,commit:.12,see:.45},
           {react:[.04,.12],wait:[.05,.18],greed:[.25,.55],bait:.55,handP:.5,commit:.08,see:.6}];
-const LANG=(navigator.language||'ja').toLowerCase().startsWith('ja')?'ja':'en';
+/* GameDistribution 版（window.GDP がある）は英語で始める */
+const LANG=window.GDP?'en':(navigator.language||'ja').toLowerCase().startsWith('ja')?'ja':'en';
+/* GameDistribution 版：始める・もう一回のボタンで、遊ぶ前に広告（間隔は SDK 任せ）。ふだんはそのまま始める */
+const brk=f=>window.GDP?GDP.mid(f):f();
 const T={
  ja:{sub:'あなたは、つかれる側だ。',play:'あそぶ',dailyName:d=>`今日の一番 ${d}`,dailySub:'みんな同じ相手',dailyHead:d=>`ぺったん！ 今日の一番 ${d}`,giri:'ギリ回避！',hChance:'杵がない！ 今のうち！',hCat:'猫の手！ ひっこめ！',slip:'杵がすっぽ抜けた！',meow:'にゃ？',nya:'にゃっ！',
   sM:'餅になって逃げる',sMs:'長押しで のびる・杵の直前で ひっこめると ギリ回避',sK:'杵で つかまえる',sKs:'右タップで ぺったん・左タップで フェイント',zL:'◀ フェイント',zR:'ぺったん ▶',feintMe:'…なんてね',seen:'見切った！',tricked:'あれっ？',born:'餅になった！',hFeint:'左でフェイント → 戻ってきたら 右で ぺったん！',
@@ -428,7 +431,7 @@ const snow=new THREE.Points(snowG,new THREE.PointsMaterial({map:soft,size:.09,tr
 scene.add(snow);
 
 /* 公開サイトのときだけ：シェアにURLを入れ、遊ばれ方の数を送る（個人を特定する情報は送らない） */
-const SITE=/(^|\.)spia-net\.com$|\.workers\.dev$|^(127\.0\.0\.1|localhost)$/.test(location.hostname)?location.origin+(location.hostname.startsWith('pettan.')?'/':'/pettan/'):'';
+const SITE=!window.GDP&&/(^|\.)spia-net\.com$|\.workers\.dev$|^(127\.0\.0\.1|localhost)$/.test(location.hostname)?location.origin+(location.hostname.startsWith('pettan.')?'/':'/pettan/'):'';
 function ev(e){ if(!SITE) return; try{ const b=JSON.stringify({e}); (navigator.sendBeacon&&navigator.sendBeacon('/api/pettan',new Blob([b],{type:'application/json'})))||fetch('/api/pettan',{method:'POST',body:b,headers:{'content-type':'application/json'},keepalive:true}); }catch(_){} }
 (function(){ const d=new Date(Date.now()+9*36e5).toISOString().slice(0,10); let last=''; try{ last=localStorage.getItem('pettan.day')||''; localStorage.setItem('pettan.day',d);}catch(_){} ev('open'); ev(!last?'new':last!==d?'ret':'same'); })();
 let playedOnce=false;
@@ -705,10 +708,10 @@ addEventListener('keydown',e=>{ if(S.mode==='play' && FKEYS.includes(e.code)){ e
   if(e.repeat) return;
   else if(S.mode==='result' && e.code==='Enter' && !['BUTTON','A'].includes(document.activeElement?.tagName)) start(); });
 addEventListener('keyup',e=>{ if(KEYS.includes(e.code)||FKEYS.includes(e.code)) up('k'+e.code); });
-document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('.opp'); if(b){ initAudio(); start(b.dataset.side,+b.dataset.tier,false); } });
-$('play').addEventListener('click',()=>{ initAudio(); start('mochi',nextTier(),false); });
-$('daily').addEventListener('click',()=>{ initAudio(); start('mochi',1,true); });
-$('again').addEventListener('click',()=>{ initAudio(); start(); });
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('.opp'); if(b){ initAudio(); brk(()=>start(b.dataset.side,+b.dataset.tier,false)); } });
+$('play').addEventListener('click',()=>{ initAudio(); brk(()=>start('mochi',nextTier(),false)); });
+$('daily').addEventListener('click',()=>{ initAudio(); brk(()=>start('mochi',1,true)); });
+$('again').addEventListener('click',()=>{ initAudio(); brk(()=>start()); });
 $('menu').addEventListener('click',toTitle);
 $('shotBtn').addEventListener('click',()=>{ makeImage(); ev('image'); });
 $('share').addEventListener('click',()=>ev('share'));
